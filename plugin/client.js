@@ -952,7 +952,8 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const canvas = glCanvasRef.current
         if (!canvas) return undefined
-        const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false })
+        // Blending produces premultiplied RGB; let the browser composite it as such.
+        const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true })
         if (!gl) {
           glStateRef.current = { gl: null }
           return undefined

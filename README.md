@@ -12,11 +12,13 @@ scripts/dsh-vibemap.sh
 
 环境、端口、凭据和重新 seed 会话见 [docs/dev-environment.md](docs/dev-environment.md)。插件说明见 [plugin/docs/DETAIL.zh.md](plugin/docs/DETAIL.zh.md)。
 
+当前开发环境：Node.js 26.15.1、DSH 0.3.0-rc.4；插件包版本 0.1.1。
+
 ## 给合作者接入
 
 仓库里的 `plugin/` 是一个可安装的 DSH bundle，但目前不是 npm 发布的包。合作者拿到仓库代码后按下面接入：
 
-1. DSH 版本要求为 `>=0.2.2-rc.1 <0.3.0`，浏览器支持 WebGL；并准备好可用的会话模型/凭据。
+1. DSH 版本要求为 `>=0.2.2-rc.1 <0.4.0`（已在 DSH 0.3.0-rc.4 / Node 26.15.1 上运行），浏览器支持 WebGL；并准备好可用的会话模型/凭据。
 2. 在 DSH Web UI 中选择 **Plugins > Add plugin**，选择本地目录 `plugin/`（不要选仓库根目录）。也可以在支持本地插件安装的界面里添加同一个包目录。
 3. 确认 Vibe Map 处于启用状态；Host 代码更新后需要重启 DSH。
 4. 打开一个会话，点击会话头部的“地图”按钮，或右侧栏的 Vibe Map；第一次打开会 attach 当前会话。
