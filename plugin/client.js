@@ -10,7 +10,6 @@ window.__ModuleLoader__.load({
     const TAB_ID = 'dsh-vibe-map'
     const TAB_KIND = 'vibe-map'
     const EMPHASIS_COLORS = { focus: '#22d3ee', related: '#a78bfa', context: '#f59e0b' }
-    const NOTE_COLOR = '#38bdf8'
 
     const DICT = {
       en: {
@@ -67,7 +66,6 @@ window.__ModuleLoader__.load({
         'drag.tooltip': 'Toggle what dragging does: move the map, or rotate (left/right = direction, up/down = elevation)',
         'detail.note': 'Added information',
         'legend.emphasis': 'Emphasis',
-        'legend.note': 'Attached info',
         'emphasis.focus': 'Focus',
         'emphasis.related': 'Related',
         'emphasis.context': 'Context',
@@ -160,7 +158,6 @@ window.__ModuleLoader__.load({
         'drag.tooltip': '切换拖动方式：移动地图，或旋转（左右=方位，上下=仰角）',
         'detail.note': '附加信息',
         'legend.emphasis': '标注',
-        'legend.note': '附加信息',
         'emphasis.focus': '重点',
         'emphasis.related': '相关',
         'emphasis.context': '背景',
@@ -866,12 +863,6 @@ window.__ModuleLoader__.load({
           h('span', null, h('span', { className: 'vibemap-swatch', style: { background: EMPHASIS_COLORS.related } }), t('emphasis.related')),
         ))
       }
-      if (layer?.notes && Object.keys(layer.notes).length > 0) {
-        items.push(h('div', { className: 'vibemap-legend-row', key: 'note' },
-          h('span', { className: 'vibemap-legend-label' }, t('legend.note')),
-          h('span', { className: 'vibemap-swatch', style: { background: NOTE_COLOR } }),
-        ))
-      }
       return h('div', { className: 'vibemap-legend', 'aria-hidden': false }, items)
     }
 
@@ -1400,25 +1391,6 @@ window.__ModuleLoader__.load({
             }
           })
         renderGeometry(floorFaces, leafFaces)
-
-        for (const record of geometry.values()) {
-          if (!record.node.note) continue
-          const polygon = record.node.children?.length > 0 ? record.floor : record.top
-          if (!polygon) continue
-          const bounds = boundsOfPolygon(polygon)
-          if (bounds.w < 12 || bounds.h < 12) continue
-          const x = bounds.x + bounds.w - 5
-          const y = bounds.y + 5
-          context.save()
-          context.beginPath()
-          context.arc(x, y, 3.5, 0, Math.PI * 2)
-          context.fillStyle = rgba(NOTE_COLOR, 0.96)
-          context.fill()
-          context.lineWidth = 1
-          context.strokeStyle = rgba(theme.bgRgb, 0.9)
-          context.stroke()
-          context.restore()
-        }
 
         hits.sort((left, right) => left.depth - right.depth || left.order - right.order)
         hitsRef.current = hits
