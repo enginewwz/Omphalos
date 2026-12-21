@@ -308,7 +308,8 @@ window.__ModuleLoader__.load({
   position: relative;
 }
 .vibemap-map { color: var(--dsw-alias-label-primary); inset: 0; position: absolute; }
-.vibemap-canvas { cursor: grab; display: block; height: 100%; touch-action: none; user-select: none; width: 100%; }
+.vibemap-canvas { cursor: grab; display: block; height: 100%; position: relative; touch-action: none; user-select: none; width: 100%; z-index: 1; }
+.vibemap-gl-canvas { display: block; height: 100%; inset: 0; pointer-events: none; position: absolute; width: 100%; z-index: 0; }
 .vibemap-canvas:active { cursor: grabbing; }
 .vibemap-legend {
   background: var(--dsw-alias-bg-layer-1);
@@ -506,6 +507,15 @@ window.__ModuleLoader__.load({
       return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha))})`
     }
 
+    function cssToRgba(value) {
+      if (Array.isArray(value)) return [value[0] / 255, value[1] / 255, value[2] / 255, 1]
+      const match = /^rgba?\(([^)]+)\)$/.exec(String(value ?? '').trim())
+      if (!match) return [0, 0, 0, 1]
+      const parts = match[1].split(',').map(Number)
+      if (parts.length < 3 || parts.some(part => Number.isNaN(part))) return [0, 0, 0, 1]
+      return [parts[0] / 255, parts[1] / 255, parts[2] / 255, parts.length > 3 ? parts[3] : 1]
+    }
+
     function shade(value, factor) {
       const [r, g, b] = Array.isArray(value) ? value : rgbOf(value)
       return [r * factor, g * factor, b * factor]
@@ -604,6 +614,7 @@ window.__ModuleLoader__.load({
     // height is scaled so the projected height still contributes 0.42.
     const DEFAULT_ELEVATION = Math.asin(0.44)
     const HEIGHT_WORLD = 0.42 / Math.cos(DEFAULT_ELEVATION)
+    const FLOOR_ELEVATION_WORLD = 0.0015
     const MIN_ELEVATION = 0.1
     const MAX_ELEVATION = 1.35
     const MIN_ZOOM = 0.35
@@ -852,6 +863,8 @@ window.__ModuleLoader__.load({
     function MapCanvas({ payload, selected, t, otherLabel, onActivate }) {
       const wrapRef = useRef(null)
       const canvasRef = useRef(null)
+      const glCanvasRef = useRef(null)
+      const glStateRef = useRef(null)
       const viewRef = useRef({
         yaw: DEFAULT_YAW,
         elevation: DEFAULT_ELEVATION,
@@ -930,6 +943,152 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
+      useEffect(() => {
+        const canvas = glCanvasRef.current
+        if (!canvas) return undefined
+        const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false })
+        if (!gl) {
+          glStateRef.current = { gl: null }
+          return undefined
+        }
+        const compile = (type, source) => {
+          const shader = gl.createShader(type)
+          gl.shaderSource(shader, source)
+          gl.compileShader(shader)
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            const message = gl.getShaderInfoLog(shader)
+            gl.deleteShader(shader)
+            throw new Error(`Vibe Map WebGL shader failed: ${message}`)
+          }
+          return shader
+        }
+        const vertex = compile(gl.VERTEX_SHADER, `
+          attribute vec3 a_position;
+          attribute vec4 a_color;
+          varying vec4 v_color;
+          void main() {
+            gl_Position = vec4(a_position, 1.0);
+            v_color = a_color;
+          }
+        `)
+        const fragment = compile(gl.FRAGMENT_SHADER, `
+          precision mediump float;
+          varying vec4 v_color;
+          void main() {
+            gl_FragColor = v_color;
+          }
+        `)
+        const program = gl.createProgram()
+        gl.attachShader(program, vertex)
+        gl.attachShader(program, fragment)
+        gl.linkProgram(program)
+        gl.deleteShader(vertex)
+        gl.deleteShader(fragment)
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          const message = gl.getProgramInfoLog(program)
+          gl.deleteProgram(program)
+          throw new Error(`Vibe Map WebGL program failed: ${message}`)
+        }
+        const buffer = gl.createBuffer()
+        const lineBuffer = gl.createBuffer()
+        glStateRef.current = {
+          gl,
+          program,
+          position: gl.getAttribLocation(program, 'a_position'),
+          color: gl.getAttribLocation(program, 'a_color'),
+          buffer,
+          lineBuffer,
+        }
+        return () => {
+          gl.deleteBuffer(buffer)
+          gl.deleteBuffer(lineBuffer)
+          gl.deleteProgram(program)
+          if (glStateRef.current?.gl === gl) glStateRef.current = null
+        }
+      }, [])
+
+      function renderGeometry(floorFaces, leafFaces) {
+        const state = glStateRef.current
+        if (!state?.gl) return
+        const glCanvas = glCanvasRef.current
+        if (!glCanvas) return
+        const gl = state.gl
+        const dpr = Math.max(1, window.devicePixelRatio || 1)
+        const pixelWidth = Math.max(1, Math.round(size.w * dpr))
+        const pixelHeight = Math.max(1, Math.round(size.h * dpr))
+        if (glCanvas.width !== pixelWidth || glCanvas.height !== pixelHeight) {
+          glCanvas.width = pixelWidth
+          glCanvas.height = pixelHeight
+        }
+        gl.viewport(0, 0, pixelWidth, pixelHeight)
+        gl.clearColor(0, 0, 0, 0)
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+        const faces = [...floorFaces, ...leafFaces]
+        if (faces.length === 0) return
+        let minDepth = Number.POSITIVE_INFINITY
+        let maxDepth = Number.NEGATIVE_INFINITY
+        for (const face of faces) {
+          for (const point of face.polygon) {
+            if (point.depth < minDepth) minDepth = point.depth
+            if (point.depth > maxDepth) maxDepth = point.depth
+          }
+        }
+        const span = Math.max(1e-6, maxDepth - minDepth)
+        const clipPoint = point => [
+          (point.x / size.w) * 2 - 1,
+          1 - (point.y / size.h) * 2,
+          // Farther points have a larger clip z. The default LESS test keeps the nearest.
+          2 * ((maxDepth - point.depth) / span) - 1,
+        ]
+        const pushVertex = (target, position, color) => {
+          target.push(position[0], position[1], position[2], color[0], color[1], color[2], color[3])
+        }
+        const drawGroup = group => {
+          const triangles = []
+          const lines = []
+          for (const face of group) {
+            const points = face.polygon.map(clipPoint)
+            const fill = cssToRgba(face.fill)
+            const stroke = cssToRgba(face.stroke)
+            for (let index = 1; index < points.length - 1; index += 1) {
+              pushVertex(triangles, points[0], fill)
+              pushVertex(triangles, points[index], fill)
+              pushVertex(triangles, points[index + 1], fill)
+            }
+            for (let index = 0; index < points.length; index += 1) {
+              pushVertex(lines, points[index], stroke)
+              pushVertex(lines, points[(index + 1) % points.length], stroke)
+            }
+          }
+          gl.useProgram(state.program)
+          gl.enable(gl.DEPTH_TEST)
+          gl.depthFunc(gl.LESS)
+          gl.enable(gl.BLEND)
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+          gl.disable(gl.CULL_FACE)
+          gl.bindBuffer(gl.ARRAY_BUFFER, state.buffer)
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(triangles), gl.DYNAMIC_DRAW)
+          gl.enableVertexAttribArray(state.position)
+          gl.vertexAttribPointer(state.position, 3, gl.FLOAT, false, 28, 0)
+          gl.enableVertexAttribArray(state.color)
+          gl.vertexAttribPointer(state.color, 4, gl.FLOAT, false, 28, 12)
+          gl.enable(gl.POLYGON_OFFSET_FILL)
+          gl.polygonOffset(1, 1)
+          gl.drawArrays(gl.TRIANGLES, 0, triangles.length / 7)
+          gl.disable(gl.POLYGON_OFFSET_FILL)
+          gl.bindBuffer(gl.ARRAY_BUFFER, state.lineBuffer)
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.DYNAMIC_DRAW)
+          gl.enableVertexAttribArray(state.position)
+          gl.vertexAttribPointer(state.position, 3, gl.FLOAT, false, 28, 0)
+          gl.enableVertexAttribArray(state.color)
+          gl.vertexAttribPointer(state.color, 4, gl.FLOAT, false, 28, 12)
+          gl.lineWidth(1)
+          gl.drawArrays(gl.LINES, 0, lines.length / 7)
+        }
+        drawGroup(floorFaces)
+        drawGroup(leafFaces)
+      }
+
       function draw() {
         const canvas = canvasRef.current
         if (!canvas || size.w <= 0 || size.h <= 0) return
@@ -948,7 +1107,10 @@ window.__ModuleLoader__.load({
         geometryRef.current = new Map()
 
         const leaves = layout.leaves
-        if (leaves.length === 0) return
+        if (leaves.length === 0) {
+          renderGeometry([], [])
+          return
+        }
         const theme = themeRef.current
         const view = viewRef.current
         if (!view.ready) {
@@ -978,6 +1140,7 @@ window.__ModuleLoader__.load({
           0,
         ).depth
         const hits = []
+        const floorFaces = []
         const leafFaces = []
         const geometry = new Map()
         let order = 0
@@ -995,6 +1158,7 @@ window.__ModuleLoader__.load({
           const bounds = boundsOfPolygon(polygon)
           const label = node.other ? otherLabel : String(node.label ?? '')
           if (!label) return
+          if (!container && labelOccluded(node, polygon)) return
           context.save()
           polygonPath(context, polygon)
           context.clip()
@@ -1038,6 +1202,22 @@ window.__ModuleLoader__.load({
 
         const faceDepth = polygon => polygon.reduce((sum, point) => sum + point.depth, 0) / polygon.length
 
+        const labelOccluded = (node, polygon) => {
+          const bounds = boundsOfPolygon(polygon)
+          const x = bounds.x + bounds.w / 2
+          const y = bounds.y + bounds.h / 2
+          const depth = faceDepth(polygon)
+          for (const face of floorFaces) {
+            if (face.node === node || face.depth <= depth + 0.0001) continue
+            if (pointInPolygon(x, y, face.polygon)) return true
+          }
+          for (const face of leafFaces) {
+            if (face.node === node || face.depth <= depth + 0.0001) continue
+            if (pointInPolygon(x, y, face.polygon)) return true
+          }
+          return false
+        }
+
         const paintHighlight = (node, polygon) => {
           if (!polygon) return
           const outline = (lineWidth, alpha, dash = []) => {
@@ -1066,17 +1246,21 @@ window.__ModuleLoader__.load({
 
         const drawFloor = entry => {
           if (entry.node.kind === 'root') return
-          const polygon = projectRect(project, entry.rect, 0)
+          const floorZ = Math.min(0.02, Math.max(0.0005, entry.level * FLOOR_ELEVATION_WORLD))
+          const polygon = projectRect(project, entry.rect, floorZ)
           const own = entry.node.ownEmphasis
           const ownColor = entry.node.ownColor ?? (own ? EMPHASIS_COLORS[own] : undefined)
           const fill = ownColor ? rgba(ownColor, 0.1) : rgba(theme.textRgb, 0.035 + Math.min(0.05, entry.level * 0.006))
           const stroke = ownColor ? rgba(ownColor, 0.8) : rgba(theme.textRgb, 0.1)
-          polygonPath(context, polygon)
-          context.fillStyle = fill
-          context.fill()
-          context.strokeStyle = stroke
-          context.lineWidth = ownColor ? 1.2 : 0.7
-          context.stroke()
+          floorFaces.push({
+            polygon,
+            fill,
+            stroke,
+            lineWidth: ownColor ? 1.2 : 0.7,
+            depth: faceDepth(polygon),
+            node: entry.node,
+            top: false,
+          })
           remember(entry, 'floor', polygon, polygon, entryBaseDepth(entry))
           // A folder's own label identifies the collapsed folder. When the
           // folder is expanded, its children own the space and the inherited
@@ -1160,17 +1344,12 @@ window.__ModuleLoader__.load({
         leafFaces
           .sort((left, right) => left.depth - right.depth)
           .forEach(face => {
-            polygonPath(context, face.polygon)
-            context.fillStyle = face.fill
-            context.fill()
-            context.strokeStyle = face.stroke
-            context.lineWidth = face.lineWidth
-            context.stroke()
             if (face.top) {
               paintLabel({ node: face.node, polygon: face.polygon, container: false })
-              paintHighlight(face.node, face.polygon)
+              if (!labelOccluded(face.node, face.polygon)) paintHighlight(face.node, face.polygon)
             }
           })
+        renderGeometry(floorFaces, leafFaces)
 
         for (const record of geometry.values()) {
           if (!record.node.note) continue
@@ -1366,6 +1545,7 @@ window.__ModuleLoader__.load({
       })() : null
 
       return h('div', { className: 'vibemap-map', ref: wrapRef },
+        h('canvas', { ref: glCanvasRef, className: 'vibemap-gl-canvas', 'aria-hidden': true }),
         h('canvas', {
           ref: canvasRef,
           className: 'vibemap-canvas',
