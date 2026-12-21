@@ -820,9 +820,15 @@ window.__ModuleLoader__.load({
     }
 
     function findHit(x, y, hits) {
-      for (let index = hits.length - 1; index >= 0; index -= 1) {
-        const hit = hits[index]
-        if (pointInPolygon(x, y, hit.polygon)) return hit.node
+      // Leaves win over container floors. A transparent expanded-container
+      // floor can cover the screen projection of its far children; without
+      // this priority those far children would become unclickable.
+      for (const floorPass of [false, true]) {
+        for (let index = hits.length - 1; index >= 0; index -= 1) {
+          const hit = hits[index]
+          if (Boolean(hit.floor) !== floorPass) continue
+          if (pointInPolygon(x, y, hit.polygon)) return hit.node
+        }
       }
       return null
     }
@@ -1043,7 +1049,7 @@ window.__ModuleLoader__.load({
         const pushVertex = (target, position, color) => {
           target.push(position[0], position[1], position[2], color[0], color[1], color[2], color[3])
         }
-        const drawGroup = group => {
+        const drawGroup = (group, writeDepth = true) => {
           const triangles = []
           const lines = []
           for (const face of group) {
@@ -1063,6 +1069,7 @@ window.__ModuleLoader__.load({
           gl.useProgram(state.program)
           gl.enable(gl.DEPTH_TEST)
           gl.depthFunc(gl.LESS)
+          gl.depthMask(writeDepth)
           gl.enable(gl.BLEND)
           gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
           gl.disable(gl.CULL_FACE)
@@ -1085,8 +1092,11 @@ window.__ModuleLoader__.load({
           gl.lineWidth(1)
           gl.drawArrays(gl.LINES, 0, lines.length / 7)
         }
-        drawGroup(floorFaces)
-        drawGroup(leafFaces)
+        // Floors are translucent backdrops. Let nested floors blend and do
+        // not let them write depth, otherwise they can disappear under the
+        // per-pixel box depth buffer.
+        drawGroup(floorFaces, false)
+        drawGroup(leafFaces, true)
       }
 
       function draw() {
@@ -1150,7 +1160,7 @@ window.__ModuleLoader__.load({
           if (type === 'floor') record.floor = polygon
           else record.top = polygon
           geometry.set(entry.node.selector, record)
-          hits.push({ node: entry.node, polygon: hitPolygon, order, depth: hitDepth })
+          hits.push({ node: entry.node, polygon: hitPolygon, order, depth: hitDepth, floor: type === 'floor' })
           order += 1
         }
 
