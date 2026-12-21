@@ -609,6 +609,9 @@ window.__ModuleLoader__.load({
     const MIN_ZOOM = 0.35
     const MAX_ZOOM = 8
     const MAX_AREA_RATIO = 24
+    const MIN_LEAF_HEIGHT_NORM = 0.06
+    const MIN_LABEL_FONT = 8
+    const MAX_LABEL_FONT = 22
     const ROTATE_YAW_SPEED = 0.008
     const ROTATE_ELEVATION_SPEED = 0.006
     const FIT_PADDING = 20
@@ -737,7 +740,7 @@ window.__ModuleLoader__.load({
       for (const leaf of leaves) {
         leaf.heightNorm = maxRaw > 0 && leaf.rawHeight > 0
           ? 0.1 + 0.9 * (leaf.rawHeight / maxRaw) ** 0.64
-          : 0
+          : MIN_LEAF_HEIGHT_NORM
       }
       const maxHeight = leaves.reduce((maximum, leaf) => Math.max(maximum, leaf.heightNorm), 0)
       return { rootEntry, leaves, maxHeight, maxRaw }
@@ -975,7 +978,6 @@ window.__ModuleLoader__.load({
         ).depth
         const hits = []
         const geometry = new Map()
-        const labels = []
         let order = 0
 
         const remember = (entry, type, polygon, hitPolygon) => {
@@ -985,6 +987,51 @@ window.__ModuleLoader__.load({
           geometry.set(entry.node.selector, record)
           hits.push({ node: entry.node, polygon: hitPolygon, order })
           order += 1
+        }
+
+        const paintLabel = ({ node, polygon, container }) => {
+          const bounds = boundsOfPolygon(polygon)
+          const label = node.other ? otherLabel : String(node.label ?? '')
+          if (!label) return
+          context.save()
+          polygonPath(context, polygon)
+          context.clip()
+          if (container) {
+            if (bounds.w < 32 || bounds.h < 16) {
+              context.restore()
+              return
+            }
+            const fontSize = Math.max(MIN_LABEL_FONT, Math.min(MAX_LABEL_FONT, Math.floor(Math.min(bounds.w / 8, bounds.h / 3))))
+            context.font = `600 ${fontSize}px ${theme.fontFamily}`
+            const maxWidth = Math.max(10, bounds.w - 12)
+            const text = truncate(context, label, maxWidth)
+            const textWidth = context.measureText(text).width
+            const x = bounds.x + 4
+            const y = bounds.y + 4
+            const height = fontSize + 6
+            context.fillStyle = rgba(theme.bgRgb, 0.78)
+            roundedRect(context, x, y, textWidth + 8, height, 4)
+            context.fill()
+            context.fillStyle = theme.text
+            context.textBaseline = 'middle'
+            context.textAlign = 'left'
+            context.fillText(text, x + 4, y + height / 2)
+          } else {
+            if (bounds.w < 22 || bounds.h < 11) {
+              context.restore()
+              return
+            }
+            const fontSize = Math.max(MIN_LABEL_FONT, Math.min(MAX_LABEL_FONT, Math.floor(Math.min(bounds.w / 7, bounds.h / 2.5))))
+            context.font = `500 ${fontSize}px ${theme.fontFamily}`
+            const text = truncate(context, label, Math.max(8, bounds.w - 8))
+            if (text !== '') {
+              context.fillStyle = contrastingText(node.color ?? '#94a3b8')
+              context.textAlign = 'center'
+              context.textBaseline = 'middle'
+              context.fillText(text, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2)
+            }
+          }
+          context.restore()
         }
 
         const drawFloor = entry => {
@@ -1004,7 +1051,7 @@ window.__ModuleLoader__.load({
           // A folder's own label identifies the collapsed folder. When the
           // folder is expanded, its children own the space and the inherited
           // pill would float over them.
-          if (entry.node.kind !== 'dir') labels.push({ entry, polygon, container: true })
+          if (entry.node.kind !== 'dir') paintLabel({ node: entry.node, polygon, container: true })
         }
 
         const drawLeaf = entry => {
@@ -1042,7 +1089,7 @@ window.__ModuleLoader__.load({
           }
           const hitPolygon = convexHull(hitPoints)
           remember(entry, 'top', top, hitPolygon)
-          labels.push({ entry, polygon: top, container: false })
+          paintLabel({ node, polygon: top, container: false })
         }
 
         // Flatten the hierarchy for painting. Sorting by the depth of each
@@ -1072,57 +1119,6 @@ window.__ModuleLoader__.load({
           .sort((left, right) => entryBaseDepth(left) - entryBaseDepth(right))
           .forEach(drawLeaf)
 
-        const drawLabels = () => {
-          const ordered = [...labels].sort((left, right) => entryBaseDepth(left.entry) - entryBaseDepth(right.entry))
-          for (const task of ordered) {
-            const { entry, polygon, container } = task
-            const node = entry.node
-            const bounds = boundsOfPolygon(polygon)
-            const label = node.other ? otherLabel : String(node.label ?? '')
-            if (!label) continue
-            context.save()
-            polygonPath(context, polygon)
-            context.clip()
-            if (container) {
-              if (bounds.w < 32 || bounds.h < 16) {
-                context.restore()
-                continue
-              }
-              const fontSize = Math.max(8, Math.min(12, Math.floor(Math.min(bounds.w / 8, bounds.h / 3))))
-              const font = `600 ${fontSize}px ${theme.fontFamily}`
-              context.font = font
-              const maxWidth = Math.max(10, bounds.w - 12)
-              const text = truncate(context, label, maxWidth)
-              const textWidth = context.measureText(text).width
-              const x = bounds.x + 4
-              const y = bounds.y + 4
-              const height = fontSize + 6
-              context.fillStyle = rgba(theme.bgRgb, 0.78)
-              roundedRect(context, x, y, textWidth + 8, height, 4)
-              context.fill()
-              context.fillStyle = theme.text
-              context.textBaseline = 'middle'
-              context.textAlign = 'left'
-              context.fillText(text, x + 4, y + height / 2)
-            } else {
-              if (bounds.w < 22 || bounds.h < 11) {
-                context.restore()
-                continue
-              }
-              const fontSize = Math.max(8, Math.min(11, Math.floor(Math.min(bounds.w / 7, bounds.h / 2.5))))
-              context.font = `500 ${fontSize}px ${theme.fontFamily}`
-              const text = truncate(context, label, Math.max(8, bounds.w - 8))
-              if (text !== '') {
-                context.fillStyle = contrastingText(node.color ?? '#94a3b8')
-                context.textAlign = 'center'
-                context.textBaseline = 'middle'
-                context.fillText(text, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2)
-              }
-            }
-            context.restore()
-          }
-        }
-
         const outlineRecord = (record, lineWidth, alpha, dash = []) => {
           if (!record) return
           const polygon = record.node.children?.length > 0 ? record.floor : record.top
@@ -1137,7 +1133,6 @@ window.__ModuleLoader__.load({
           context.restore()
         }
 
-        drawLabels()
 
         for (const record of geometry.values()) {
           if (!record.node.note) continue
