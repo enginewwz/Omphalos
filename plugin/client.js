@@ -64,6 +64,8 @@ window.__ModuleLoader__.load({
         'drag.pan': 'Drag: move',
         'drag.rotate': 'Drag: rotate',
         'drag.tooltip': 'Toggle what dragging does: move the map, or rotate (left/right = direction, up/down = elevation)',
+        'top': 'Top',
+        'top.tooltip': 'Switch to a top-down view so every block can be selected without occlusion',
         'detail.note': 'Added information',
         'legend.emphasis': 'Emphasis',
         'emphasis.focus': 'Focus',
@@ -156,6 +158,8 @@ window.__ModuleLoader__.load({
         'drag.pan': '拖动：移动',
         'drag.rotate': '拖动：旋转',
         'drag.tooltip': '切换拖动方式：移动地图，或旋转（左右=方位，上下=仰角）',
+        'top': '俯视',
+        'top.tooltip': '切换到俯视图，此时各块按平面位置选择，不再被前方柱体遮挡',
         'detail.note': '附加信息',
         'legend.emphasis': '标注',
         'emphasis.focus': '重点',
@@ -323,7 +327,7 @@ window.__ModuleLoader__.load({
   font-size: 10px;
   gap: 5px;
   left: 10px;
-  max-width: calc(100% - 118px);
+  max-width: calc(100% - 174px);
   padding: 6px 8px;
   pointer-events: none;
   position: absolute;
@@ -617,8 +621,9 @@ window.__ModuleLoader__.load({
     const FLOOR_ELEVATION_WORLD = 0.0015
     const MIN_ELEVATION = 0.1
     const MAX_ELEVATION = 1.35
-    const MIN_ZOOM = 0.35
-    const MAX_ZOOM = 8
+    const MIN_ZOOM = 0.2
+    const MAX_ZOOM = 16
+    const TOP_ELEVATION = Math.PI / 2 - 0.001
     const MAX_AREA_RATIO = 24
     const MIN_HEIGHT_NORM = 0.1
     const ZERO_LEAF_HEIGHT_NORM = Math.min(MIN_HEIGHT_NORM / 2, 0.06)
@@ -897,6 +902,9 @@ window.__ModuleLoader__.load({
       const [pointer, setPointer] = useState({ x: 0, y: 0 })
       const [themeVersion, setThemeVersion] = useState(0)
       const [dragMode, setDragMode] = useState('pan')
+      const [topView, setTopView] = useState(false)
+      const topViewRef = useRef(false)
+      const previousElevationRef = useRef(DEFAULT_ELEVATION)
       const layout = useMemo(() => buildMapLayout(payload.tree), [payload.tree])
 
       function cameraSetup(view) {
@@ -1466,8 +1474,18 @@ window.__ModuleLoader__.load({
           if (drag.moved) {
             if (dragModeRef.current === 'rotate') {
               const view = viewRef.current
-              const nextElevation = Math.max(MIN_ELEVATION, Math.min(MAX_ELEVATION,
-                view.elevation + (point.y - drag.lastY) * ROTATE_ELEVATION_SPEED))
+              const deltaY = point.y - drag.lastY
+              let nextElevation
+              if (topViewRef.current && Math.abs(deltaY) < 0.5) {
+                nextElevation = TOP_ELEVATION
+              } else {
+                nextElevation = Math.max(MIN_ELEVATION, Math.min(MAX_ELEVATION,
+                  view.elevation + deltaY * ROTATE_ELEVATION_SPEED))
+                if (topViewRef.current) {
+                  topViewRef.current = false
+                  setTopView(false)
+                }
+              }
               viewRef.current = {
                 ...view,
                 // Dragging left turns the map left, matching direct manipulation.
@@ -1537,6 +1555,22 @@ window.__ModuleLoader__.load({
         drawRef.current()
       }
 
+      const toggleTopView = () => {
+        const view = viewRef.current
+        setHover(null)
+        if (topViewRef.current) {
+          viewRef.current = { ...view, elevation: previousElevationRef.current }
+          topViewRef.current = false
+          setTopView(false)
+        } else {
+          previousElevationRef.current = view.elevation
+          viewRef.current = { ...view, elevation: TOP_ELEVATION }
+          topViewRef.current = true
+          setTopView(true)
+        }
+        drawRef.current()
+      }
+
       const toggleDragMode = () => {
         const next = dragModeRef.current === 'pan' ? 'rotate' : 'pan'
         dragModeRef.current = next
@@ -1582,6 +1616,13 @@ window.__ModuleLoader__.load({
         tooltip,
         h(Legend, { payload, t }),
         h('div', { className: 'vibemap-view-actions' },
+          h('button', {
+            type: 'button',
+            className: 'vibemap-btn',
+            title: t('top.tooltip'),
+            'aria-pressed': topView,
+            onClick: toggleTopView,
+          }, t('top')),
           h('button', {
             type: 'button',
             className: 'vibemap-btn',
