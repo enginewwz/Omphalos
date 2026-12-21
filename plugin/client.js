@@ -609,7 +609,8 @@ window.__ModuleLoader__.load({
     const MIN_ZOOM = 0.35
     const MAX_ZOOM = 8
     const MAX_AREA_RATIO = 24
-    const MIN_LEAF_HEIGHT_NORM = 0.06
+    const MIN_HEIGHT_NORM = 0.1
+    const ZERO_LEAF_HEIGHT_NORM = Math.min(MIN_HEIGHT_NORM / 2, 0.06)
     const MIN_LABEL_FONT = 8
     const MAX_LABEL_FONT = 22
     const ROTATE_YAW_SPEED = 0.008
@@ -739,8 +740,8 @@ window.__ModuleLoader__.load({
       }
       for (const leaf of leaves) {
         leaf.heightNorm = maxRaw > 0 && leaf.rawHeight > 0
-          ? 0.1 + 0.9 * (leaf.rawHeight / maxRaw) ** 0.64
-          : MIN_LEAF_HEIGHT_NORM
+          ? MIN_HEIGHT_NORM + (1 - MIN_HEIGHT_NORM) * (leaf.rawHeight / maxRaw) ** 0.64
+          : ZERO_LEAF_HEIGHT_NORM
       }
       const maxHeight = leaves.reduce((maximum, leaf) => Math.max(maximum, leaf.heightNorm), 0)
       return { rootEntry, leaves, maxHeight, maxRaw }
@@ -977,15 +978,16 @@ window.__ModuleLoader__.load({
           0,
         ).depth
         const hits = []
+        const leafFaces = []
         const geometry = new Map()
         let order = 0
 
-        const remember = (entry, type, polygon, hitPolygon) => {
+        const remember = (entry, type, polygon, hitPolygon, hitDepth = entryBaseDepth(entry)) => {
           const record = geometry.get(entry.node.selector) ?? { node: entry.node }
           if (type === 'floor') record.floor = polygon
           else record.top = polygon
           geometry.set(entry.node.selector, record)
-          hits.push({ node: entry.node, polygon: hitPolygon, order })
+          hits.push({ node: entry.node, polygon: hitPolygon, order, depth: hitDepth })
           order += 1
         }
 
@@ -1034,6 +1036,34 @@ window.__ModuleLoader__.load({
           context.restore()
         }
 
+        const faceDepth = polygon => polygon.reduce((sum, point) => sum + point.depth, 0) / polygon.length
+
+        const paintHighlight = (node, polygon) => {
+          if (!polygon) return
+          const outline = (lineWidth, alpha, dash = []) => {
+            context.save()
+            polygonPath(context, polygon)
+            context.strokeStyle = rgba(theme.accentRgb, alpha)
+            context.lineWidth = lineWidth
+            context.lineJoin = 'round'
+            context.setLineDash(dash)
+            context.stroke()
+            context.restore()
+          }
+          if (node.focused) outline(1.5, 0.9, [4, 3])
+          if (hover?.selector === node.selector) outline(1.5, 0.8)
+          if (selected === node.selector) {
+            context.save()
+            polygonPath(context, polygon)
+            context.strokeStyle = rgba(theme.accentRgb, 0.22)
+            context.lineWidth = 8
+            context.lineJoin = 'round'
+            context.stroke()
+            context.restore()
+            outline(2.4, 1)
+          }
+        }
+
         const drawFloor = entry => {
           if (entry.node.kind === 'root') return
           const polygon = projectRect(project, entry.rect, 0)
@@ -1047,11 +1077,12 @@ window.__ModuleLoader__.load({
           context.strokeStyle = stroke
           context.lineWidth = ownColor ? 1.2 : 0.7
           context.stroke()
-          remember(entry, 'floor', polygon, polygon)
+          remember(entry, 'floor', polygon, polygon, entryBaseDepth(entry))
           // A folder's own label identifies the collapsed folder. When the
           // folder is expanded, its children own the space and the inherited
           // pill would float over them.
           if (entry.node.kind !== 'dir') paintLabel({ node: entry.node, polygon, container: true })
+          paintHighlight(entry.node, polygon)
         }
 
         const drawLeaf = entry => {
@@ -1062,6 +1093,7 @@ window.__ModuleLoader__.load({
           const topCenterY = top.reduce((sum, point) => sum + point.y, 0) / top.length
           const factors = [0.72, 0.86, 0.6, 0.72]
           const visibleSides = []
+          const faceStart = leafFaces.length
           for (let index = 0; index < 4; index += 1) {
             const next = (index + 1) % 4
             // Only the top edge decides which vertical faces point at the
@@ -1070,26 +1102,33 @@ window.__ModuleLoader__.load({
             const edgeMidY = (top[index].y + top[next].y) / 2
             if (edgeMidY <= topCenterY) continue
             visibleSides.push(index)
-            polygonPath(context, [bottom[index], bottom[next], top[next], top[index]])
-            context.fillStyle = rgba(shade(color, factors[index]), 1)
-            context.fill()
-            context.strokeStyle = rgba(shade(color, 0.48), 0.55)
-            context.lineWidth = 0.6
-            context.stroke()
+            const polygon = [bottom[index], bottom[next], top[next], top[index]]
+            leafFaces.push({
+              polygon,
+              fill: rgba(shade(color, factors[index]), 1),
+              stroke: rgba(shade(color, 0.48), 0.55),
+              lineWidth: 0.6,
+              depth: faceDepth(polygon),
+              node,
+              top: false,
+            })
           }
-          polygonPath(context, top)
-          context.fillStyle = rgba(color, 1)
-          context.fill()
-          context.strokeStyle = rgba(shade(color, 0.5), 0.55)
-          context.lineWidth = 0.7
-          context.stroke()
+          leafFaces.push({
+            polygon: top,
+            fill: rgba(color, 1),
+            stroke: rgba(shade(color, 0.5), 0.55),
+            lineWidth: 0.7,
+            depth: faceDepth(top),
+            node,
+            top: true,
+          })
           const hitPoints = [...top]
           for (const index of visibleSides) {
             hitPoints.push(bottom[index], bottom[(index + 1) % 4])
           }
           const hitPolygon = convexHull(hitPoints)
-          remember(entry, 'top', top, hitPolygon)
-          paintLabel({ node, polygon: top, container: false })
+          const hitDepth = Math.max(0, ...leafFaces.slice(faceStart).map(face => face.depth))
+          remember(entry, 'top', top, hitPolygon, hitDepth)
         }
 
         // Flatten the hierarchy for painting. Sorting by the depth of each
@@ -1118,21 +1157,20 @@ window.__ModuleLoader__.load({
         leafEntries
           .sort((left, right) => entryBaseDepth(left) - entryBaseDepth(right))
           .forEach(drawLeaf)
-
-        const outlineRecord = (record, lineWidth, alpha, dash = []) => {
-          if (!record) return
-          const polygon = record.node.children?.length > 0 ? record.floor : record.top
-          if (!polygon) return
-          context.save()
-          polygonPath(context, polygon)
-          context.strokeStyle = rgba(theme.accentRgb, alpha)
-          context.lineWidth = lineWidth
-          context.lineJoin = 'round'
-          context.setLineDash(dash)
-          context.stroke()
-          context.restore()
-        }
-
+        leafFaces
+          .sort((left, right) => left.depth - right.depth)
+          .forEach(face => {
+            polygonPath(context, face.polygon)
+            context.fillStyle = face.fill
+            context.fill()
+            context.strokeStyle = face.stroke
+            context.lineWidth = face.lineWidth
+            context.stroke()
+            if (face.top) {
+              paintLabel({ node: face.node, polygon: face.polygon, container: false })
+              paintHighlight(face.node, face.polygon)
+            }
+          })
 
         for (const record of geometry.values()) {
           if (!record.node.note) continue
@@ -1153,28 +1191,7 @@ window.__ModuleLoader__.load({
           context.restore()
         }
 
-        for (const record of geometry.values()) {
-          if (!record.node.focused) continue
-          outlineRecord(record, 1.5, 0.9, [4, 3])
-        }
-        if (hover?.selector) outlineRecord(geometry.get(hover.selector), 1.5, 0.8)
-        if (selected) {
-          const record = geometry.get(selected)
-          if (record) {
-            context.save()
-            const polygon = record.node.children?.length > 0 ? record.floor : record.top
-            if (polygon) {
-              polygonPath(context, polygon)
-              context.strokeStyle = rgba(theme.accentRgb, 0.22)
-              context.lineWidth = 8
-              context.lineJoin = 'round'
-              context.stroke()
-            }
-            context.restore()
-            outlineRecord(record, 2.4, 1)
-          }
-        }
-
+        hits.sort((left, right) => left.depth - right.depth || left.order - right.order)
         hitsRef.current = hits
         geometryRef.current = geometry
       }

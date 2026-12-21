@@ -75,7 +75,9 @@ scripts/seed-session.sh session-<id>
       name: '/absolute/path/to/prj-vibe-map/plugin/index.js'
 ```
 
-重启 `scripts/dsh-vibemap.sh` 即可加载。Host 端修改后需要重启；Client 端改动后按 Web UI 的刷新规则处理。正式打包后再安装进 profile。
+重启 `scripts/dsh-vibemap.sh` 即可加载。Host 端修改后需要重启；Client 端改动后按 Web UI 的刷新规则处理。
+
+`plugin/` 同时已经带可安装的 DSH bundle 声明，协作者可以通过 **Plugins > Add plugin** 选择本地目录 `plugin/` 安装进自己的 profile；本仓库的开发脚本仍使用上面的覆盖层方式，不把插件写入 `.dsh` 的 profile。这个安装路径尚未经过 Plugin Manager 的真实 UI 验证，当前环境也没有浏览器控制工具。
 
 ## 重置
 
