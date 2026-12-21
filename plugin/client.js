@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
     const TAB_ID = 'dsh-vibe-map'
     const TAB_KIND = 'vibe-map'
     const EMPHASIS_COLORS = { focus: '#22d3ee', related: '#a78bfa', context: '#f59e0b' }
+    const NOTE_COLOR = '#38bdf8'
 
     const DICT = {
       en: {
@@ -66,6 +67,7 @@ window.__ModuleLoader__.load({
         'drag.tooltip': 'Toggle what dragging does: move the map, or rotate (left/right = direction, up/down = elevation)',
         'detail.note': 'Added information',
         'legend.emphasis': 'Emphasis',
+        'legend.note': 'Attached info',
         'emphasis.focus': 'Focus',
         'emphasis.related': 'Related',
         'emphasis.context': 'Context',
@@ -158,6 +160,7 @@ window.__ModuleLoader__.load({
         'drag.tooltip': '切换拖动方式：移动地图，或旋转（左右=方位，上下=仰角）',
         'detail.note': '附加信息',
         'legend.emphasis': '标注',
+        'legend.note': '附加信息',
         'emphasis.focus': '重点',
         'emphasis.related': '相关',
         'emphasis.context': '背景',
@@ -863,6 +866,12 @@ window.__ModuleLoader__.load({
           h('span', null, h('span', { className: 'vibemap-swatch', style: { background: EMPHASIS_COLORS.related } }), t('emphasis.related')),
         ))
       }
+      if (layer?.notes && Object.keys(layer.notes).length > 0) {
+        items.push(h('div', { className: 'vibemap-legend-row', key: 'note' },
+          h('span', { className: 'vibemap-legend-label' }, t('legend.note')),
+          h('span', { className: 'vibemap-swatch', style: { background: NOTE_COLOR } }),
+        ))
+      }
       return h('div', { className: 'vibemap-legend', 'aria-hidden': false }, items)
     }
 
@@ -1072,7 +1081,9 @@ window.__ModuleLoader__.load({
           gl.depthFunc(gl.LESS)
           gl.depthMask(writeDepth)
           gl.enable(gl.BLEND)
-          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+          // Straight-alpha source into a premultiplied canvas needs separate
+          // alpha factors; using blendFunc would square alpha and hide floors.
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
           gl.disable(gl.CULL_FACE)
           gl.bindBuffer(gl.ARRAY_BUFFER, state.buffer)
           gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(triangles), gl.DYNAMIC_DRAW)
@@ -1401,7 +1412,7 @@ window.__ModuleLoader__.load({
           context.save()
           context.beginPath()
           context.arc(x, y, 3.5, 0, Math.PI * 2)
-          context.fillStyle = rgba(theme.accentRgb, 0.96)
+          context.fillStyle = rgba(NOTE_COLOR, 0.96)
           context.fill()
           context.lineWidth = 1
           context.strokeStyle = rgba(theme.bgRgb, 0.9)
