@@ -1202,18 +1202,46 @@ window.__ModuleLoader__.load({
 
         const faceDepth = polygon => polygon.reduce((sum, point) => sum + point.depth, 0) / polygon.length
 
+        // Depth is affine in screen space for this orthographic camera, so a
+        // face can be tested at the exact label anchor instead of comparing
+        // centroids of faces with very different sizes.
+        const depthPlane = polygon => {
+          if (!polygon || polygon.length < 3) return null
+          const origin = polygon[0]
+          for (let first = 1; first < polygon.length - 1; first += 1) {
+            for (let second = first + 1; second < polygon.length; second += 1) {
+              const a = polygon[first].x - origin.x
+              const b = polygon[first].y - origin.y
+              const c = polygon[first].depth - origin.depth
+              const d = polygon[second].x - origin.x
+              const e = polygon[second].y - origin.y
+              const f = polygon[second].depth - origin.depth
+              const determinant = a * e - b * d
+              if (Math.abs(determinant) < 1e-7) continue
+              const A = (c * e - b * f) / determinant
+              const B = (a * f - c * d) / determinant
+              return [A, B, origin.depth - A * origin.x - B * origin.y]
+            }
+          }
+          return null
+        }
+
+        const depthAt = (plane, fallback, x, y) => plane === null
+          ? fallback
+          : plane[0] * x + plane[1] * y + plane[2]
+
         const labelOccluded = (node, polygon) => {
           const bounds = boundsOfPolygon(polygon)
           const x = bounds.x + bounds.w / 2
           const y = bounds.y + bounds.h / 2
-          const depth = faceDepth(polygon)
-          for (const face of floorFaces) {
-            if (face.node === node || face.depth <= depth + 0.0001) continue
-            if (pointInPolygon(x, y, face.polygon)) return true
-          }
+          const labelPlane = depthPlane(polygon)
+          const depth = depthAt(labelPlane, faceDepth(polygon), x, y)
+          // Transparent container floors are backdrops; they should not hide
+          // labels. Only opaque leaf geometry is allowed to occlude text.
           for (const face of leafFaces) {
-            if (face.node === node || face.depth <= depth + 0.0001) continue
-            if (pointInPolygon(x, y, face.polygon)) return true
+            if (face.node === node || !pointInPolygon(x, y, face.polygon)) continue
+            if (!face.depthPlane) face.depthPlane = depthPlane(face.polygon)
+            if (depthAt(face.depthPlane, face.depth, x, y) > depth + 0.0001) return true
           }
           return false
         }
