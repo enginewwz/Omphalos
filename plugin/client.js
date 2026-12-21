@@ -1311,10 +1311,9 @@ window.__ModuleLoader__.load({
             top: false,
           })
           remember(entry, 'floor', polygon, polygon, entryBaseDepth(entry))
-          // A folder's own label identifies the collapsed folder. When the
-          // folder is expanded, its children own the space and the inherited
-          // pill would float over them.
-          if (entry.node.kind !== 'dir') paintLabel({ node: entry.node, polygon, container: true })
+          // Parent containers do not draw their white pill over children.
+          // Only grouping containers keep a structural label while expanded.
+          if (entry.node.kind === 'group') paintLabel({ node: entry.node, polygon, container: true })
           paintHighlight(entry.node, polygon)
         }
 
