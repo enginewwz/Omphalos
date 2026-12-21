@@ -24,6 +24,8 @@ scripts/dsh-vibemap.sh
 
 当前仓库没有发布到 npm，也没有 `LICENSE`；公开分发前需要确认这两件事。`plugin/package.json` 目前是 `private: true`。
 
+分发时请使用 git 仓库或只打包已跟踪文件，**不要把 `.dsh/` 一起发出去**：其中有开发实例的模型凭据、session 和本地状态。`build/` 里则是参考论文和参考仓库克隆，也不应一同分发。
+
 ## 已实现
 
 - 工作目录树 + 2.5D Canvas treemap：面积、高度、颜色、排序、模块分组。
