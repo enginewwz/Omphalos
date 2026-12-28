@@ -13,6 +13,13 @@ import { cleanPath, isRecord, readJsonFile, toPosix, validateSessionId, writeJso
 
 const ORGANIZATION_FILE_VERSION = 1
 
+function usesUntouchedLegacyColor(state, layer) {
+  if (layer.palette?.previous !== null && layer.palette?.previous !== undefined) return false
+  if (Object.values(layer.style ?? {}).some(style => style.color !== undefined)) return false
+  if (layer.mapping.color === 'module') return true
+  return layer.mapping.color === 'fileType' && state.organization?.source === 'migration'
+}
+
 function summaryOfLayer(layer) {
   const parents = new Set(layer.grouping.groups
     .filter(group => group.parent !== null)
@@ -239,6 +246,27 @@ export class MapService {
     this.dirty.add(sessionId)
   }
 
+  adoptGitHotnessDefault(state, base) {
+    if (state.attached !== true) return false
+    if (base.git?.available !== true) return false
+    if (state.activeLayer !== 'latest') return false
+    const layer = state.layers.latest
+    if (layer === null || layer === undefined) return false
+    if (!usesUntouchedLegacyColor(state, layer)) return false
+    applyPatch(state, 'latest', { mapping: { color: 'hotness' } })
+    return true
+  }
+
+  async ensureGitHotnessDefault(sessionId, base) {
+    return this.withLock(sessionId, async () => {
+      const state = await this.readState(sessionId)
+      if (state === undefined || state.cwd !== base.cwd) return state
+      if (!this.adoptGitHotnessDefault(state, base)) return state
+      await this.saveState(state)
+      return state
+    })
+  }
+
   invalidateBase(sessionId) {
     this.baseCache.delete(sessionId)
     this.dirty.add(sessionId)
@@ -463,6 +491,7 @@ export class MapService {
       state.updatedAt = Date.now()
       const plan = await this.prepareOrganizationLocked(sessionId, state, base)
       if (plan === 'start') this.scheduleModelOrganization(sessionId, base)
+      this.adoptGitHotnessDefault(state, base)
       await this.saveState(state)
       if (fresh) this.logger.info?.('vibe-map: attached %s (%s)', sessionId, currentCwd)
       return this.buildPayload(state, base, state.activeLayer)
@@ -503,6 +532,8 @@ export class MapService {
       if (state === undefined) return { exists: false, sessionId }
     }
     const base = await this.ensureBase(sessionId, state.cwd)
+    state = await this.ensureGitHotnessDefault(sessionId, base)
+    if (state === undefined) return { exists: false, sessionId }
     return this.buildPayload(state, base, state.activeLayer)
   }
 
@@ -668,13 +699,16 @@ export class MapService {
       if (state.attached !== true) return this.view(sessionId)
       const cwd = await this.sessionCwd(sessionId)
       const base = await this.ensureBase(sessionId, cwd, true)
+      let changed = false
       if (state.cwd !== base.cwd) {
         state.cwd = base.cwd
         state.repo = base.cwd
         state.revision += 1
         state.updatedAt = Date.now()
-        await this.saveState(state)
+        changed = true
       }
+      if (this.adoptGitHotnessDefault(state, base)) changed = true
+      if (changed) await this.saveState(state)
       return this.buildPayload(state, base, state.activeLayer)
     })
   }
@@ -701,6 +735,7 @@ export class MapService {
         const base = await this.ensureBase(sessionId, nextCwd, true)
         const plan = await this.prepareOrganizationLocked(sessionId, state, base)
         if (plan === 'start') this.scheduleModelOrganization(sessionId, base)
+        this.adoptGitHotnessDefault(state, base)
         await this.saveState(state)
       } catch (error) {
         this.logger.warn?.('vibe-map: could not organize the new working directory: %s', error instanceof Error ? error.message : String(error))

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { access, mkdtemp, rm } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { scanRepository } from '../plugin/host/scan.js'
@@ -9,12 +10,42 @@ import {
 } from '../plugin/host/state.js'
 import { generateOrganization, organizationLayerPatch, sanitizeOrganizationData } from '../plugin/host/organize.js'
 import { MapService } from '../plugin/host/service.js'
+import { isChildPath } from '../plugin/host/util.js'
 
 const cwd = process.cwd()
 const base = await scanRepository(cwd)
 assert.ok(base.files.size > 0, 'scan should find files')
 assert.equal(base.git?.window, 50)
+assert.equal(isChildPath('D:\\UCAS\\人机交互', 'D:\\UCAS\\人机交互\\vibe-map\\plugin\\index.js'), true, 'Windows child paths should normalize separators')
+assert.equal(isChildPath('D:\\UCAS\\人机交互', 'D:\\UCAS\\人机交互-other\\file.txt'), false, 'Windows sibling paths must not be treated as children')
 console.log(`scan ok: ${base.files.size} files, git available=${base.git?.available}, hotness files=${[...base.files.values()].filter(f => f.hotness > 0).length}`)
+
+let gitInstalled = false
+try {
+  execFileSync('git', ['--version'], { stdio: 'ignore' })
+  gitInstalled = true
+} catch {}
+if (gitInstalled) {
+  const repoDir = await mkdtemp(join(tmpdir(), 'vibemap-git-'))
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: repoDir, stdio: 'ignore' })
+    execFileSync('git', ['config', 'user.email', 'vibemap@example.invalid'], { cwd: repoDir, stdio: 'ignore' })
+    execFileSync('git', ['config', 'user.name', 'Vibe Map'], { cwd: repoDir, stdio: 'ignore' })
+    await writeFile(join(repoDir, '中文 文件.txt'), 'hello\n', 'utf8')
+    await writeFile(join(repoDir, 'plain.txt'), 'hello\n', 'utf8')
+    execFileSync('git', ['add', '.'], { cwd: repoDir, stdio: 'ignore' })
+    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoDir, stdio: 'ignore' })
+    const gitBase = await scanRepository(repoDir)
+    assert.equal(gitBase.git.available, true, 'temporary repository should expose git hotness')
+    assert.equal(gitBase.files.get('中文 文件.txt')?.hotness, 1, 'non-ASCII paths must still receive hotness')
+    assert.equal(gitBase.files.get('plain.txt')?.hotness, 1, 'ASCII paths must keep working')
+    console.log('git hotness handles non-ASCII and spaced paths ok')
+  } finally {
+    await rm(repoDir, { recursive: true, force: true })
+  }
+} else {
+  console.log('git unavailable; skipped non-ASCII hotness test')
+}
 
 function find(node, selector) {
   if (node.selector === selector) return node
@@ -322,6 +353,68 @@ try {
   assert.equal(current.organization.source, 'model')
   await access(join(home, 'vibe-map', 'repos'))
   console.log('service organization and cache write ok')
+
+  const legacyDir = join(home, 'vibe-map', 'sessions')
+  await mkdir(legacyDir, { recursive: true })
+  const writeLegacyState = async (id, raw) => {
+    await writeFile(join(legacyDir, `${id}.json`), JSON.stringify(raw), 'utf8')
+  }
+  const gitRepo = base.git?.available === true
+  const expectedLegacyColor = gitRepo ? 'hotness' : 'module'
+
+  await writeLegacyState('session-legacy-module', {
+    version: 2,
+    sessionId: 'session-legacy-module',
+    cwd,
+    attached: true,
+    activeLayer: 'latest',
+    layers: {
+      latest: {
+        mapping: { color: 'module' },
+        grouping: { mode: 'directory', groups: [] },
+        viewLevel: 'file',
+      },
+      archive: null,
+    },
+    organization: { status: 'done', source: 'model' },
+  })
+  const legacyModule = await service.view('session-legacy-module')
+  assert.equal(legacyModule.layer.mapping.color, expectedLegacyColor, 'legacy module-colored git sessions should adopt hotness on view')
+
+  await writeLegacyState('session-legacy-v1', {
+    version: 1,
+    sessionId: 'session-legacy-v1',
+    cwd,
+    attached: true,
+    activeLayer: 'auto',
+    layers: {
+      auto: { mapping: { color: 'fileType' } },
+      manual: null,
+    },
+  })
+  const legacyV1 = await service.view('session-legacy-v1')
+  assert.equal(legacyV1.layer.mapping.color, gitRepo ? 'hotness' : 'fileType', 'migrated v1 git sessions should adopt hotness on view')
+
+  await writeLegacyState('session-legacy-custom', {
+    version: 2,
+    sessionId: 'session-legacy-custom',
+    cwd,
+    attached: true,
+    activeLayer: 'latest',
+    layers: {
+      latest: {
+        mapping: { color: 'module' },
+        grouping: { mode: 'directory', groups: [] },
+        viewLevel: 'file',
+        palette: { mode: 'default', previous: { mappingColor: 'fileType', colorOverrides: {} } },
+      },
+      archive: null,
+    },
+    organization: { status: 'done', source: 'model' },
+  })
+  const legacyCustom = await service.view('session-legacy-custom')
+  assert.equal(legacyCustom.layer.mapping.color, 'module', 'a recorded custom palette must not be overwritten')
+  console.log('legacy git sessions adopt hotness without overriding color choices ok')
 
   let secondCalls = 0
   const service2 = new MapService({ home, sessionQuery, logger: quietLogger })
