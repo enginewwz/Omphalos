@@ -62,7 +62,7 @@ function clusteringSchema() {
   return {
     type: 'object',
     additionalProperties: false,
-    description: 'Experimental independent cluster platforms. parts splits the project into separately displayed, preferably disjoint rectangles (up to 4 at startup; more can be requested later). Each leaf module is shown in only one cluster. enabled toggles the clustered view; active isolates one cluster id or null for all.',
+    description: 'Experimental independent cluster platforms. parts splits the project into separately displayed, preferably disjoint rectangles (up to 4 at startup; more can be requested later). Each file is assigned to one cluster by its longest matching path prefix; a leaf module whose files span clusters appears in each with its own portion. enabled toggles the clustered view; active isolates one cluster id or null for all.',
     properties: {
       enabled: { type: 'boolean', description: 'Show or hide the independent cluster platforms.' },
       active: { ...NULLABLE_STRING, description: 'Cluster id to isolate, or null to show all clusters.' },
@@ -251,7 +251,7 @@ export function toolDescription() {
     'When the user asks a question about the project, proactively assign relevance scores 0..1 to the relevant modules and set mapping.color="score", so the map becomes a relevance gradient, unless settings.relevanceColoring is false.',
     'Before editing files, mark the selectors you expect to change with marks kind="planned"; after editing, switch them to kind="changed". Use marks kind=null to clear stale marks. The default planned and changed colors are amber and green; settings can change them or turn changeHighlighting off.',
     'Use importance 0..1 for structural importance; it drives the default height. Parent modules and leaf modules can both receive importance; children inherit when they have no own value.',
-    'Use clustering.parts (up to 4 at startup) to define independent project parts such as implementation and tests, and clustering.enabled / clustering.active to show or isolate them. In the clustered view each leaf module belongs to one cluster only; keep cluster boundaries aligned with leaf modules. This feature is experimental and off by default.',
+    'Use clustering.parts (up to 4 at startup) to define independent project parts such as implementation and tests, and clustering.enabled / clustering.active to show or isolate them. In the clustered view each file belongs to one cluster by its longest matching path prefix; a leaf module may appear in multiple clusters when its files span them, but selection/hover are scoped to the clicked platform. This feature is experimental and off by default.',
     'settings exposes relevanceColoring and changeHighlighting toggles and the planned/changed colors. Use action="toggle-palette" to switch between the default module palette and the previous color scheme. For one-off colors use style.',
     'locked controls whether clicking blocks in the map can expand or collapse them. The UI level buttons reset the map to the default module/file/function display; viewLevel only records the selected default level.',
     'Selectors are repository-relative paths. A directory/group selector applies emphasis, style, score, importance and marks to descendants; notes are exact to the selector. Functions use path#name@line selectors. Group and cluster selectors are group:<id> and cluster:<id>.',

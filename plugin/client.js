@@ -76,9 +76,6 @@ window.__ModuleLoader__.load({
         'metric.name': 'name',
         'grouping.directory': 'working directory',
         'grouping.groups': 'model modules',
-        'granularity.label': 'Granularity',
-        'granularity.file': 'Files',
-        'granularity.function': 'Functions',
         'level.label': 'Default level',
         'level.module': 'Modules',
         'level.file': 'Files',
@@ -115,7 +112,7 @@ window.__ModuleLoader__.load({
         'empty.noFiles': 'No files are visible in this layer. Restore hidden entries, turn off the document filter, or refresh the map.',
         'webgl.unavailable': 'WebGL is unavailable in this browser, so the 3D blocks cannot be drawn.',
         'detail.hint': 'Click a block to inspect it. Click a folder or module to collapse or expand it.',
-        'detail.functionHint': 'Switch granularity to Functions, then click a file to open its function cells.',
+        'detail.functionHint': 'Use the Functions default level to show function cells.',
         'detail.moduleHint': 'This module is collapsed. Expand it to show its files.',
         'detail.clusterHint': 'Use the cluster selector to show all clusters or one at a time.',
         'detail.hide': 'Hide from map',
@@ -224,9 +221,6 @@ window.__ModuleLoader__.load({
         'metric.name': '名称',
         'grouping.directory': '工作目录',
         'grouping.groups': '模型模块',
-        'granularity.label': '粒度',
-        'granularity.file': '文件',
-        'granularity.function': '函数',
         'level.label': '默认粒度',
         'level.module': '模块',
         'level.file': '文件',
@@ -263,7 +257,7 @@ window.__ModuleLoader__.load({
         'empty.noFiles': '当前图层没有可见文件。请恢复隐藏项、关闭文档过滤或刷新地图。',
         'webgl.unavailable': '当前浏览器不支持 WebGL，无法绘制立体块。',
         'detail.hint': '点击块查看；点击目录或模块折叠或展开。',
-        'detail.functionHint': '将粒度切到“函数”，再点击文件展开函数块。',
+        'detail.functionHint': '使用“函数”默认粒度按钮可显示函数块。',
         'detail.moduleHint': '模块当前已折叠；展开后显示其中的文件。',
         'detail.clusterHint': '使用聚类选择器查看全部聚类，或一次只看一个聚类。',
         'detail.hide': '从地图隐藏',
@@ -776,6 +770,7 @@ window.__ModuleLoader__.load({
     // Labels grow with the block's projected screen size (and therefore with
     // zoom), clamped between these screen-space limits.
     const MAX_LABEL_FONT = 56
+    const TOP_LABEL_SCALE = 0.7
     const ROTATE_YAW_SPEED = 0.008
     const ROTATE_ELEVATION_SPEED = 0.006
     const FIT_PADDING = 20
@@ -1403,7 +1398,11 @@ window.__ModuleLoader__.load({
             return
           }
           const maxWidth = Math.max(8, bounds.w - 8)
-          let fontSize = Math.max(MIN_LABEL_FONT, Math.min(MAX_LABEL_FONT, Math.floor(Math.min(bounds.w / 7, bounds.h / 2.5))))
+          const baseFontSize = Math.max(
+            MIN_LABEL_FONT,
+            Math.min(MAX_LABEL_FONT, Math.floor(Math.min(bounds.w / 7, bounds.h / 2.5))),
+          )
+          let fontSize = Math.max(MIN_LABEL_FONT, Math.floor(baseFontSize * TOP_LABEL_SCALE))
           context.font = `500 ${fontSize}px ${theme.fontFamily}`
           const fullWidth = context.measureText(label).width
           if (fullWidth > maxWidth && fullWidth > 0) {
@@ -2184,11 +2183,6 @@ window.__ModuleLoader__.load({
         return applyPatch({ show: [selector] })
       }
 
-      function changeGranularity(value) {
-        if (!data || value === data.layer.granularity) return
-        return applyPatch({ granularity: value })
-      }
-
       function toggleDocuments() {
         if (!data) return
         return applyPatch({ filters: { hideDocuments: data.layer.filters?.hideDocuments !== true } })
@@ -2337,6 +2331,19 @@ window.__ModuleLoader__.load({
       const clusterParts = clustering.parts ?? []
       const clusteringEnabled = clustering.enabled === true && clusterParts.length > 0
       const clusteringAvailable = clusterParts.length > 0
+      const renderedClusterIds = new Set(
+        clusteringEnabled
+          ? (data.tree?.children ?? [])
+            .filter(child => child.kind === 'cluster' && typeof child.clusterId === 'string')
+            .map(child => child.clusterId)
+          : [],
+      )
+      const renderedClusterParts = clusteringEnabled
+        ? clusterParts.filter(part => renderedClusterIds.has(part.id))
+        : clusterParts
+      const clusterSelectValue = renderedClusterParts.some(part => part.id === clustering.active)
+        ? clustering.active
+        : ''
       const organizationWorking = data.organization?.status === 'working'
       const showOrganizeOverlay = data.activeLayer === 'latest' && organizationWorking
       const selectedMeta = selectedNode
@@ -2462,12 +2469,12 @@ window.__ModuleLoader__.load({
             h('span', null, t('cluster.active')),
             h('select', {
               className: 'vibemap-select',
-              value: clustering.active ?? '',
+              value: clusterSelectValue,
               disabled: busy || organizationWorking || readOnlyArchive,
               onChange: event => setClusterActive(event.target.value),
             },
               h('option', { value: '' }, t('cluster.all')),
-              ...clusterParts.map(part => h('option', { key: part.id, value: part.id }, part.label)),
+              ...renderedClusterParts.map(part => h('option', { key: part.id, value: part.id }, part.label)),
             ),
           ),
           h('span', { className: 'vibemap-spacer' }),
@@ -2485,18 +2492,6 @@ window.__ModuleLoader__.load({
               title: t('level.tooltip'),
               onClick: () => setDisplayLevel(level),
             }, t(`level.${level}`))),
-          ),
-          h('label', { className: 'vibemap-field' },
-            h('span', null, t('granularity.label')),
-            h('select', {
-              className: 'vibemap-select',
-              value: layer.granularity,
-              disabled: busy || organizationWorking || readOnlyArchive,
-              onChange: event => changeGranularity(event.target.value),
-            },
-              h('option', { value: 'file' }, t('granularity.file')),
-              h('option', { value: 'function' }, t('granularity.function')),
-            ),
           ),
         ),
         renderArchiveNotice(),

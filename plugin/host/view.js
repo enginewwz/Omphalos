@@ -774,40 +774,19 @@ function chooseCluster(parts, files) {
 }
 
 /**
- * Cluster parts are visual partitions. Assign complete leaf modules to one
- * part so that a module never appears in two cluster platforms. Directory
- * mode has file-level leaves, so files are assigned individually there.
- * Hidden/document filters intentionally do not move a module between parts.
+ * Cluster parts are visual partitions. Assign each file to exactly one part
+ * using its longest matching path prefix. A module whose files span parts can
+ * therefore appear in more than one platform with its own portion; selection
+ * and hover are scoped to the clicked cluster in the client. Hidden/document
+ * filters intentionally do not move files between parts.
  */
 function clusterFileAssignment(ctx, parts) {
   const assignment = new Map(parts.map(part => [part.id, new Set()]))
   if (parts.length === 0) return assignment
-  if (ctx.layer.grouping.mode === 'groups') {
-    const unblurredLayer = {
-      ...ctx.layer,
-      hidden: [],
-      filters: { ...(ctx.layer.filters ?? {}), hideDocuments: false },
-    }
-    const analysis = analyzeGrouped({ ...ctx, layer: unblurredLayer, allowedFiles: null })
-    const leafInfos = []
-    const collect = info => {
-      if (info.leafModule) leafInfos.push(info)
-      for (const child of info.childInfos) collect(child)
-    }
-    for (const root of analysis.roots) collect(root)
-    if (analysis.otherInfo !== null) collect(analysis.otherInfo)
-    for (const info of leafInfos) {
-      if (info.allFiles.length === 0) continue
-      const part = chooseCluster(parts, info.allFiles)
-      if (part === null) continue
-      for (const file of info.allFiles) assignment.get(part.id).add(file.path)
-    }
-  } else {
-    for (const file of ctx.base.files.values()) {
-      const part = chooseCluster(parts, [file])
-      if (part === null) continue
-      assignment.get(part.id).add(file.path)
-    }
+  for (const file of ctx.base.files.values()) {
+    const part = chooseCluster(parts, [file])
+    if (part === null) continue
+    assignment.get(part.id).add(file.path)
   }
   return assignment
 }
@@ -815,50 +794,55 @@ function clusterFileAssignment(ctx, parts) {
 async function buildClusterRoot(ctx) {
   const clustering = ctx.layer.clustering
   if (clustering?.enabled !== true || clustering.parts.length === 0) return null
-  const parts = clustering.active === null
+  const assignment = clusterFileAssignment(ctx, clustering.parts)
+  const buildFor = async parts => {
+    const nodes = []
+    for (const [partIndex, part] of parts.entries()) {
+      const allowedFiles = assignment.get(part.id) ?? new Set()
+      if (allowedFiles.size === 0) continue
+      const childCtx = { ...ctx, allowedFiles, clusterId: part.id }
+      const children = ctx.layer.grouping.mode === 'groups'
+        ? await buildGroupedRoot(childCtx)
+        : await buildDirectoryRoot(childCtx)
+      if (children.length === 0) continue
+      const metrics = aggregateViewNodes(children)
+      const node = {
+        id: `cluster:${part.id}`,
+        selector: `cluster:${part.id}`,
+        kind: 'cluster',
+        label: part.label,
+        path: '',
+        fileType: metrics.fileType,
+        moduleKey: '',
+        loc: metrics.loc,
+        bytes: metrics.bytes,
+        functions: metrics.functions,
+        hotness: metrics.hotness,
+        fileCount: metrics.fileCount,
+        typeCounts: metrics.typeCounts,
+        children,
+        clusterId: part.id,
+        cluster: part,
+        selectors: [],
+        collapsed: false,
+        expanded: false,
+        isModuleLeaf: false,
+        other: false,
+      }
+      applyStyle(node, ctx.layer, [])
+      const originalIndex = clustering.parts.findIndex(entry => entry.id === part.id)
+      node.ownColor = CLUSTER_PLATFORM_COLORS[
+        (originalIndex >= 0 ? originalIndex : partIndex) % CLUSTER_PLATFORM_COLORS.length
+      ]
+      nodes.push(node)
+    }
+    return nodes
+  }
+  const requestedParts = clustering.active === null
     ? clustering.parts
     : clustering.parts.filter(part => part.id === clustering.active)
-  const assignment = clusterFileAssignment(ctx, clustering.parts)
-  const nodes = []
-  for (const [partIndex, part] of parts.entries()) {
-    const allowedFiles = assignment.get(part.id) ?? new Set()
-    if (allowedFiles.size === 0) continue
-    const childCtx = { ...ctx, allowedFiles, clusterId: part.id }
-    const children = ctx.layer.grouping.mode === 'groups'
-      ? await buildGroupedRoot(childCtx)
-      : await buildDirectoryRoot(childCtx)
-    if (children.length === 0) continue
-    const metrics = aggregateViewNodes(children)
-    const node = {
-      id: `cluster:${part.id}`,
-      selector: `cluster:${part.id}`,
-      kind: 'cluster',
-      label: part.label,
-      path: '',
-      fileType: metrics.fileType,
-      moduleKey: '',
-      loc: metrics.loc,
-      bytes: metrics.bytes,
-      functions: metrics.functions,
-      hotness: metrics.hotness,
-      fileCount: metrics.fileCount,
-      typeCounts: metrics.typeCounts,
-      children,
-      clusterId: part.id,
-      cluster: part,
-      selectors: [],
-      collapsed: false,
-      expanded: false,
-      isModuleLeaf: false,
-      other: false,
-    }
-    applyStyle(node, ctx.layer, [])
-    const originalIndex = clustering.parts.findIndex(entry => entry.id === part.id)
-    node.ownColor = CLUSTER_PLATFORM_COLORS[
-      (originalIndex >= 0 ? originalIndex : partIndex) % CLUSTER_PLATFORM_COLORS.length
-    ]
-    nodes.push(node)
-  }
+  let nodes = await buildFor(requestedParts)
+  if (nodes.length === 0 && clustering.active !== null) nodes = await buildFor(clustering.parts)
   return nodes
 }
 

@@ -33,6 +33,14 @@ function collectModuleLeaves(nodes, output = []) {
   return output
 }
 
+function collectFileNodes(nodes, output = []) {
+  for (const node of nodes) {
+    if (node.kind === 'file') output.push(node)
+    collectFileNodes(node.children ?? [], output)
+  }
+  return output
+}
+
 const state = defaultState('session-smoke', cwd)
 const groups = [
   { id: 'core', label: 'Core', parent: null, paths: [] },
@@ -117,10 +125,54 @@ applyPatch(state, 'latest', {
   },
 })
 view = await buildView({ base, layer: state.layers.latest, cwd: base.cwd })
-const overlappingLeaves = collectModuleLeaves(view.tree.children)
-const overlappingSelectors = overlappingLeaves.map(node => node.selector)
-assert.equal(new Set(overlappingSelectors).size, overlappingSelectors.length, 'overlapping cluster paths must not split a leaf module')
-assert.ok(overlappingSelectors.includes('group:plugin'))
+const overlappingFiles = collectFileNodes(view.tree.children)
+const overlappingPaths = overlappingFiles.map(node => node.path)
+assert.equal(new Set(overlappingPaths).size, overlappingPaths.length, 'a file must not appear in two clusters')
+assert.deepEqual(
+  view.tree.children.filter(child => child.kind === 'cluster').map(child => child.clusterId).sort(),
+  ['a', 'b'],
+)
+applyPatch(state, 'latest', {
+  clustering: {
+    enabled: true,
+    active: null,
+    parts: [
+      { id: 'implementation', label: 'Implementation', paths: ['plugin/client.js', 'plugin/host', 'plugin/locale', 'plugin/index.js', 'plugin/icon.svg'] },
+      { id: 'testing', label: 'Testing', paths: ['scripts/smoke-vibemap.mjs'] },
+      { id: 'tooling', label: 'Tooling', paths: ['scripts/seed-session.sh', 'scripts/dsh-vibemap.sh', 'plugin/package.json', 'plugin/cordis.patch.yml', '.gitignore'] },
+    ],
+  },
+})
+view = await buildView({ base, layer: state.layers.latest, cwd: base.cwd })
+assert.deepEqual(
+  view.tree.children.filter(child => child.kind === 'cluster').map(child => child.clusterId).sort(),
+  ['implementation', 'testing', 'tooling'],
+  'a cluster part whose files are a subset of a module must still be displayed',
+)
+applyPatch(state, 'latest', {
+  clustering: {
+    enabled: true,
+    active: null,
+    parts: [
+      { id: 'code', label: 'Code', paths: ['plugin'] },
+      { id: 'docs', label: 'Docs', paths: ['docs', 'README.md'] },
+    ],
+  },
+  filters: { hideDocuments: true },
+})
+view = await buildView({ base, layer: state.layers.latest, cwd: base.cwd })
+assert.deepEqual(
+  view.tree.children.filter(child => child.kind === 'cluster').map(child => child.clusterId).sort(),
+  ['code'],
+  'a documentation-only cluster should disappear while documents are hidden',
+)
+applyPatch(state, 'latest', { filters: { hideDocuments: false } })
+view = await buildView({ base, layer: state.layers.latest, cwd: base.cwd })
+assert.deepEqual(
+  view.tree.children.filter(child => child.kind === 'cluster').map(child => child.clusterId).sort(),
+  ['code', 'docs'],
+  'the documentation cluster should return when documents are shown again',
+)
 applyPatch(state, 'latest', { clustering: { enabled: false } })
 console.log('cluster platforms and isolation ok')
 
