@@ -23,7 +23,7 @@ The switcher reads and toggles those Loader entries directly. It does not use th
 
 ## Switching
 
-- The conversation header shows **Baseline** and **Main** buttons.
+- The New Session row shows **Baseline** and **Main** buttons before the first message; after the conversation starts they also appear in the header.
 - The switcher disables the other implementation before enabling the selected one. Both client modules therefore never compete for the same tab or tool registration.
 - After switching, the switcher tries to open the existing `vibe-map` tab again.
 - The mode is runtime-only. A Host restart returns to the initial state from the patch (Main enabled, Baseline disabled by the example above).

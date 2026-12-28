@@ -21,7 +21,7 @@ scripts/dsh-vibemap.sh
 - `plugin-baseline/` — 从 `baseline` 分支拷贝出的论文复现版实现，使用独立的 API、状态目录、客户端 bundle 和 `vibe_map_baseline` 工具。
 - `plugin-experiment/` — 会话头部提供 **Baseline / Main** 两个按钮，同一时间只启用一个实现，并在切换后重新打开地图标签。
 
-开发实例的 `.dsh/vibe-map/dev.patch.yml` 已注册 Main、Baseline 和 switcher 三个 Loader entry；重启 Host 后，会话头部会出现两个切换按钮。Main entry 的 `config.isolateSessions: true` 会让每个 session 独立生成模块划分，不再复用其他 session 的仓库级组织缓存；Baseline 的状态也已放到独立目录。具体配置和状态目录见 [plugin-experiment/README.md](plugin-experiment/README.md)。
+开发实例的 `.dsh/vibe-map/dev.patch.yml` 已注册 Main、Baseline 和 switcher 三个 Loader entry；重启 Host 后，新会话行的标准模式右侧会出现两个切换按钮，发送第一条消息后会话头部也保留同样的切换按钮。Main entry 的 `config.isolateSessions: true` 会让每个 session 独立生成模块划分，不再复用其他 session 的仓库级组织缓存；Baseline 的状态也已放到独立目录。具体配置和状态目录见 [plugin-experiment/README.md](plugin-experiment/README.md)。
 
 ## 给合作者接入
 

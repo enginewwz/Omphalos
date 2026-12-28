@@ -9,10 +9,12 @@ window.__ModuleLoader__.load({
     const API = '/vibe-map-experiment/api'
     const TAB_KIND = 'vibe-map'
     const SWITCH_ID = 'dsh-vibe-map-experiment'
+    const HERO_ID = 'dsh-vibe-map-experiment-hero'
 
     const DICT = {
       en: {
         'mode.label': 'Vibe Map implementation',
+        'mode.short': 'Vibe Map',
         'mode.baseline': 'Baseline',
         'mode.main': 'Main',
         'mode.baseline.tooltip': 'Use the baseline Vibe Map implementation',
@@ -23,6 +25,7 @@ window.__ModuleLoader__.load({
       },
       zh: {
         'mode.label': 'Vibe Map 实现',
+        'mode.short': 'Vibe Map',
         'mode.baseline': 'Baseline',
         'mode.main': 'Main',
         'mode.baseline.tooltip': '使用基线版 Vibe Map 实现',
@@ -46,6 +49,10 @@ window.__ModuleLoader__.load({
   display: inline-flex;
   height: 26px;
   overflow: hidden;
+}
+.vibemap-experiment-label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
 }
 .vibemap-experiment-button {
   background: transparent;
@@ -94,7 +101,7 @@ window.__ModuleLoader__.load({
       return false
     }
 
-    function ModeSwitch({ t, openMap }) {
+    function ModeSwitch({ t, openMap, showLabel }) {
       const [state, setState] = useState(null)
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
@@ -157,6 +164,7 @@ window.__ModuleLoader__.load({
         role: 'group',
         'aria-label': t('mode.label'),
       },
+        showLabel ? h('span', { className: 'vibemap-experiment-label' }, t('mode.short')) : null,
         h('div', { className: 'vibemap-experiment-buttons' },
           h('button', {
             type: 'button',
@@ -209,6 +217,14 @@ window.__ModuleLoader__.load({
         locale: NAMESPACE,
         inject: () => ({ openMap: () => openMapTab(ctx) }),
       }, ModeSwitch)), 'vibe-map-experiment: header action')
+
+      ctx.effect(() => ctx.slots.inject('conversation.hero.options', () => ctx.slots.register({
+        name: 'conversation.hero.options',
+        id: HERO_ID,
+        order: 50,
+        locale: NAMESPACE,
+        inject: () => ({ openMap: () => openMapTab(ctx), showLabel: true }),
+      }, ModeSwitch)), 'vibe-map-experiment: hero options')
     }
 
     return {
