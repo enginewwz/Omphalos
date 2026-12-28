@@ -432,6 +432,11 @@ export class MapService {
   }
 
   async failOrganization(sessionId, base, error) {
+    this.logger.warn?.(
+      'vibe-map: organization failed for %s: %s',
+      sessionId,
+      error instanceof Error ? error.message : String(error),
+    )
     return this.withLock(sessionId, async () => {
       const state = await this.readState(sessionId)
       if (state === undefined || state.attached !== true) return

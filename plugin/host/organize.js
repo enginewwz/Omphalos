@@ -423,6 +423,7 @@ export async function generateOrganization({
   }
   const prompt = buildOrganizationPrompt({ base })
   let text = ''
+  let finishReason = null
   for await (const chunk of stream({
     provider: selection.provider,
     model: selection.model,
@@ -432,16 +433,29 @@ export async function generateOrganization({
       role: 'user',
       content: [{ type: 'text', text: prompt.user }],
     }],
-    maxTokens: 4000,
+    maxTokens: 16000,
     temperature: 0.2,
     purpose: 'vibe-map-organization',
   })) {
     if (chunk?.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
-    if (chunk?.type === 'finish' && (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted')) {
-      throw new Error(chunk.reason?.failure?.message || 'the model did not finish the organization')
+    if (chunk?.type === 'finish') {
+      finishReason = chunk.reason?.kind ?? null
+      if (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted') {
+        throw new Error(chunk.reason?.failure?.message || 'the model did not finish the organization')
+      }
     }
   }
-  if (text.trim() === '') throw new Error('the model returned an empty organization')
+  if (text.trim() === '') {
+    logger.warn?.(
+      'vibe-map: organization model returned no text for %s (finish: %s)',
+      sessionId,
+      finishReason ?? 'unknown',
+    )
+    if (finishReason === 'max-tokens') {
+      throw new Error('the model hit the output token limit before returning the organization')
+    }
+    throw new Error('the model returned an empty organization')
+  }
   const raw = parseJsonObject(text)
   const data = sanitizeOrganizationData(raw, base)
   logger.info?.(

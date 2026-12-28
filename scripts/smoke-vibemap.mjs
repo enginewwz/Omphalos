@@ -278,10 +278,25 @@ const streamedOrganization = await generateOrganization({
   logger: { info() {} },
 })
 assert.equal(organizationRequest.purpose, 'vibe-map-organization')
+assert.equal(organizationRequest.maxTokens, 16000)
 assert.equal(organizationRequest.messages[0].content[0].text.includes('Directories'), true)
 assert.equal(streamedOrganization.modules.length, 2)
 assert.equal(streamedOrganization.modules[0].importance, 0.9)
 console.log('organization model stream parsing ok')
+
+await assert.rejects(
+  () => generateOrganization({
+    sessionId: 'session-empty',
+    base,
+    selection: { provider: 'fake', model: 'fake-model', reasoningEffort: 'high' },
+    stream: async function* () {
+      yield { type: 'finish', reason: { kind: 'max-tokens' } }
+    },
+    logger: { warn() {} },
+  }),
+  /output token limit/,
+  'an empty max-token response should be reported clearly',
+)
 
 const home = await mkdtemp(join(tmpdir(), 'vibemap-smoke-'))
 try {

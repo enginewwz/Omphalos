@@ -5,7 +5,7 @@ Vibe Map is a session-scoped 2.5D code map for DeepSeek Harness. It adds a map v
 ## Use
 
 1. Open the **Map** action in the conversation header, or pick **Vibe Map** from the right sidebar guide.
-2. The first opening attaches the map to the current session, scans the working directory, and asks the current session model to partition the project into modules. The result is cached per repository. If the model is unavailable or fails, the map falls back to a directory view and offers a retry.
+2. The first opening attaches the map to the current session, scans the working directory, and asks the current session model to partition the project into modules. The request keeps the session model's reasoning effort and allows a 16k-token output budget; an empty or token-limited response is reported and can be retried. The result is cached per repository. If the model is unavailable or fails, the map falls back to a directory view and offers a retry.
 3. The model can use the `vibe_map` tool while the map is attached.
 4. Closing the tab does not detach the map. **Detach** stops model updates and keeps the saved state.
 
