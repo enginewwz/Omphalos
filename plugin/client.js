@@ -134,6 +134,11 @@ window.__ModuleLoader__.load({
         'describe.working': 'Generating…',
         'describe.tooltip': 'Use the session model to generate a description for the selected scope and save it as its note.',
         'describe.done': 'Description generated.',
+        'chat.add': 'Add to chat',
+        'chat.tooltip': 'Insert this Vibe Map object as text into the main conversation input',
+        'chat.added': 'Added to the conversation input',
+        'chat.failed': 'Could not add the object to the conversation input',
+        'chat.unavailable': 'The main conversation input is unavailable',
         'hidden.title': 'Hidden ({count})',
         'hidden.show': 'Restore',
         'hidden.more': '+{count} more',
@@ -279,6 +284,11 @@ window.__ModuleLoader__.load({
         'describe.working': '生成中…',
         'describe.tooltip': '用当前会话模型为选中的范围生成描述，并保存为该块的附加信息。',
         'describe.done': '描述已生成。',
+        'chat.add': '添加到对话',
+        'chat.tooltip': '把这个 Vibe Map 对象作为文字加入主对话输入框',
+        'chat.added': '已加入主对话输入框',
+        'chat.failed': '无法加入主对话输入框',
+        'chat.unavailable': '当前主对话输入框不可用',
         'hidden.title': '已隐藏（{count}）',
         'hidden.show': '恢复',
         'hidden.more': '还有 {count} 项',
@@ -631,6 +641,12 @@ window.__ModuleLoader__.load({
     function kindLabel(kind, t) {
       const key = `kind.${kind}`
       return t(key)
+    }
+
+    function mapReferenceText(node, t) {
+      if (!node || typeof node.selector !== 'string' || node.selector === '') return ''
+      const type = node.kind === 'group' ? 'module' : node.kind === 'dir' ? 'folder' : node.kind
+      return `[Vibe Map ${type} ${JSON.stringify(labelFor(node, t))} | selector: ${JSON.stringify(node.selector)}] `
     }
 
     let colorProbeCanvas
@@ -1874,7 +1890,9 @@ window.__ModuleLoader__.load({
     }
 
     function VibeMapBody(props) {
-      const { sessionId, t, getLocale } = props
+      const {
+        sessionId, t, getLocale, inputActions, focusComposer,
+      } = props
       const tabInfo = props.useTabInfo()
       const visible = tabInfo?.tab?.visible !== false
       const [data, setData] = useState(null)
@@ -2209,6 +2227,38 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function addSelectedToChat() {
+        if (!node) return
+        if (
+          inputActions === undefined
+          || typeof inputActions.captureInsertion !== 'function'
+          || typeof inputActions.insertText !== 'function'
+        ) {
+          setError(t('chat.unavailable'))
+          return
+        }
+        const reference = mapReferenceText(node, t)
+        if (reference === '') return
+        try {
+          const selection = inputActions.captureInsertion()
+          const at = typeof selection?.end === 'number' ? selection.end : 0
+          const span = { ...(selection ?? {}), start: at, end: at }
+          const inserted = inputActions.insertText(`${at > 0 ? ' ' : ''}${reference}`, span)
+          if (!inserted) {
+            setNotice('')
+            setError(t('chat.failed'))
+            return
+          }
+        } catch {
+          setNotice('')
+          setError(t('chat.failed'))
+          return
+        }
+        setError('')
+        setNotice(t('chat.added'))
+        if (typeof focusComposer === 'function') focusComposer(sessionId)
+      }
+
       function toggleSelected() {
         if (node) toggleNode(node)
       }
@@ -2527,6 +2577,13 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'vibemap-footer-path' }, selectedNode.selector),
                 ),
                 h('div', { className: 'vibemap-footer-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'vibemap-btn',
+                    disabled: inputActions === undefined || organizationWorking,
+                    title: t('chat.tooltip'),
+                    onClick: addSelectedToChat,
+                  }, t('chat.add')),
                   (isFolder || showFileToggle) && h('button', {
                     type: 'button',
                     className: 'vibemap-btn',
@@ -2661,11 +2718,32 @@ window.__ModuleLoader__.load({
         inject: () => ({ open: () => ctx.sidebarRight.openTab(TAB_KIND) }),
       }, HeaderAction)), 'vibe-map: header action')
 
+      let focusComposer = null
+      ctx.inject(['conversation', 'sessions'], scope => {
+        const focus = sessionId => {
+          const binding = scope.sessions.binding(sessionId)
+          if (binding === undefined) return false
+          try {
+            scope.conversation.input.for(binding.ctx).focus()
+            return true
+          } catch {
+            return false
+          }
+        }
+        focusComposer = focus
+        scope.effect?.(() => () => {
+          if (focusComposer === focus) focusComposer = null
+        }, 'vibe-map: composer focus')
+      })
+
       ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
         name: 'sidebar.right.pane.tab',
         key: TAB_ID,
         locale: NAMESPACE,
-        inject: () => ({ getLocale: () => ctx.locale.getLocale().active }),
+        inject: () => ({
+          getLocale: () => ctx.locale.getLocale().active,
+          focusComposer: sessionId => focusComposer !== null && focusComposer(sessionId),
+        }),
       }, VibeMapBody)), 'vibe-map: tab body')
     }
 

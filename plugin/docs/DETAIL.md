@@ -9,6 +9,10 @@ Vibe Map is a session-scoped 2.5D code map for DeepSeek Harness. It adds a map v
 3. The model can use the `vibe_map` tool while the map is attached.
 4. Closing the tab does not detach the map. **Detach** stops model updates and keeps the saved state.
 
+## Add to chat
+
+After selecting a module, file, function, folder, or cluster, the footer exposes **Add to chat**. It appends plain text such as `[Vibe Map module "Client UI" | selector: "group:client_ui"]` after the main conversation input's current caret/selection, keeps existing text, and focuses the input. The type and selector tell the agent what kind of object the user means; the reference is not sent automatically, so the user can type a question after it.
+
 ## Latest and archive
 
 - **Latest** is the layer the model keeps updating. The `vibe_map` tool only writes this layer.
