@@ -728,17 +728,6 @@ window.__ModuleLoader__.load({
       return lower.concat(upper)
     }
 
-    function roundedRect(context, x, y, width, height, radius) {
-      const r = Math.min(radius, width / 2, height / 2)
-      context.beginPath()
-      context.moveTo(x + r, y)
-      context.arcTo(x + width, y, x + width, y + height, r)
-      context.arcTo(x + width, y + height, x, y + height, r)
-      context.arcTo(x, y + height, x, y, r)
-      context.arcTo(x, y, x + width, y, r)
-      context.closePath()
-    }
-
     function truncate(context, text, width) {
       if (width <= 0) return ''
       if (context.measureText(text).width <= width) return text
@@ -1401,48 +1390,32 @@ window.__ModuleLoader__.load({
           order += 1
         }
 
-        const paintLabel = ({ node, polygon, container }) => {
+        const paintLabel = ({ node, polygon }) => {
           const bounds = boundsOfPolygon(polygon)
           const label = node.other ? otherLabel : String(node.label ?? '')
           if (!label) return
-          if (!container && labelOccluded(node, polygon)) return
+          if (labelOccluded(node, polygon)) return
           context.save()
           polygonPath(context, polygon)
           context.clip()
-          if (container) {
-            if (bounds.w < 32 || bounds.h < 16) {
-              context.restore()
-              return
-            }
-            const fontSize = Math.max(MIN_LABEL_FONT, Math.min(MAX_LABEL_FONT, Math.floor(Math.min(bounds.w / 8, bounds.h / 3))))
-            context.font = `600 ${fontSize}px ${theme.fontFamily}`
-            const maxWidth = Math.max(10, bounds.w - 12)
-            const text = truncate(context, label, maxWidth)
-            const textWidth = context.measureText(text).width
-            const x = bounds.x + 4
-            const y = bounds.y + 4
-            const height = fontSize + 6
-            context.fillStyle = rgba(theme.bgRgb, 0.78)
-            roundedRect(context, x, y, textWidth + 8, height, 4)
-            context.fill()
-            context.fillStyle = theme.text
-            context.textBaseline = 'middle'
-            context.textAlign = 'left'
-            context.fillText(text, x + 4, y + height / 2)
-          } else {
-            if (bounds.w < 22 || bounds.h < 11) {
-              context.restore()
-              return
-            }
-            const fontSize = Math.max(MIN_LABEL_FONT, Math.min(MAX_LABEL_FONT, Math.floor(Math.min(bounds.w / 7, bounds.h / 2.5))))
+          if (bounds.w < 22 || bounds.h < 11) {
+            context.restore()
+            return
+          }
+          const maxWidth = Math.max(8, bounds.w - 8)
+          let fontSize = Math.max(MIN_LABEL_FONT, Math.min(MAX_LABEL_FONT, Math.floor(Math.min(bounds.w / 7, bounds.h / 2.5))))
+          context.font = `500 ${fontSize}px ${theme.fontFamily}`
+          const fullWidth = context.measureText(label).width
+          if (fullWidth > maxWidth && fullWidth > 0) {
+            fontSize = Math.max(MIN_LABEL_FONT, Math.floor(fontSize * maxWidth / fullWidth))
             context.font = `500 ${fontSize}px ${theme.fontFamily}`
-            const text = truncate(context, label, Math.max(8, bounds.w - 8))
-            if (text !== '') {
-              context.fillStyle = contrastingText(node.color ?? '#94a3b8')
-              context.textAlign = 'center'
-              context.textBaseline = 'middle'
-              context.fillText(text, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2)
-            }
+          }
+          const text = truncate(context, label, maxWidth)
+          if (text !== '') {
+            context.fillStyle = contrastingText(node.color ?? '#94a3b8')
+            context.textAlign = 'center'
+            context.textBaseline = 'middle'
+            context.fillText(text, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2)
           }
           context.restore()
         }
@@ -1560,11 +1533,6 @@ window.__ModuleLoader__.load({
             top: false,
           })
           remember(entry, 'floor', polygon, polygon, entryBaseDepth(entry))
-          // Parent containers do not draw their white pill over children.
-          // Only grouping containers keep a structural label while expanded.
-          if (!topViewRef.current && (entry.node.kind === 'group' || entry.node.kind === 'cluster')) {
-            paintLabel({ node: entry.node, polygon, container: true })
-          }
           paintHighlight(entry.node, polygon)
         }
 
@@ -1646,7 +1614,7 @@ window.__ModuleLoader__.load({
             if (face.top) {
               const occluded = labelOccluded(face.node, face.polygon)
               if (!occluded) paintMark(face.node, face.polygon)
-              paintLabel({ node: face.node, polygon: face.polygon, container: false })
+              paintLabel({ node: face.node, polygon: face.polygon })
               if (!occluded) paintHighlight(face.node, face.polygon)
             }
           })
@@ -1728,15 +1696,13 @@ window.__ModuleLoader__.load({
               const view = viewRef.current
               const deltaY = point.y - drag.lastY
               let nextElevation
-              if (topViewRef.current && Math.abs(deltaY) < 0.5) {
+              if (topViewRef.current) {
+                // In top view only yaw changes; vertical drag must not tilt the
+                // view or exit top view.
                 nextElevation = TOP_ELEVATION
               } else {
                 nextElevation = Math.max(MIN_ELEVATION, Math.min(MAX_ELEVATION,
                   view.elevation + deltaY * ROTATE_ELEVATION_SPEED))
-                if (topViewRef.current) {
-                  topViewRef.current = false
-                  setTopView(false)
-                }
               }
               viewRef.current = {
                 ...view,
