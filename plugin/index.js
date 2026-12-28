@@ -37,13 +37,17 @@ function promptText(service, context) {
     .replaceAll('{{changed}}', settings.changedColor ?? '#22c55e')
 }
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
   const home = process.env.DSH_HOME || join(homedir(), '.dsh')
   const service = new MapService({
     home,
     sessionQuery: ctx.sessionQuery,
     logger: ctx.logger,
+    isolateSessions: config?.isolateSessions === true,
   })
+  if (service.isolateSessions) {
+    ctx.logger.info?.('vibe-map: per-session organization isolation enabled')
+  }
 
   ctx.effect(() => ctx.systemPrompt.section({
     name: 'vibe-map:guidance',

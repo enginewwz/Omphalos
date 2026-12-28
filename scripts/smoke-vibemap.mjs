@@ -9,6 +9,7 @@ import {
 } from '../plugin/host/state.js'
 import { generateOrganization, organizationLayerPatch, sanitizeOrganizationData } from '../plugin/host/organize.js'
 import { MapService } from '../plugin/host/service.js'
+import { MAP_MODE_ENTRIES, readMapMode, switchMapMode } from '../plugin-experiment/api.js'
 
 const cwd = process.cwd()
 const base = await scanRepository(cwd)
@@ -298,6 +299,33 @@ await assert.rejects(
   'an empty max-token response should be reported clearly',
 )
 
+{
+  const makeEntry = (id, module, disabled) => ({
+    options: { id, name: module },
+    disabled,
+    async update(options) {
+      if (options.disabled !== undefined) this.disabled = options.disabled
+    },
+  })
+  const mainEntry = makeEntry('vibe-map-main', MAP_MODE_ENTRIES.main.module, false)
+  const baselineEntry = makeEntry('vibe-map-baseline', MAP_MODE_ENTRIES.baseline.module, true)
+  const entries = [mainEntry, baselineEntry]
+  const loader = { entries: () => entries[Symbol.iterator]() }
+  assert.equal(readMapMode(loader).mode, 'main')
+  assert.equal((await switchMapMode(loader, 'baseline', { info() {} })).mode, 'baseline')
+  assert.equal(mainEntry.disabled, true)
+  assert.equal(baselineEntry.disabled, false)
+  mainEntry.disabled = false
+  assert.equal(readMapMode(loader).mode, 'both')
+  assert.equal((await switchMapMode(loader, 'main', { info() {} })).mode, 'main')
+  assert.equal(baselineEntry.disabled, true)
+  await assert.rejects(
+    () => switchMapMode({ entries: () => [mainEntry][Symbol.iterator]() }, 'baseline', { info() {} }),
+    /missing vibe-map-baseline/,
+  )
+  console.log('experiment mode switching ok')
+}
+
 const home = await mkdtemp(join(tmpdir(), 'vibemap-smoke-'))
 try {
   const sessionQuery = {
@@ -350,6 +378,37 @@ try {
   assert.equal(secondCalls, 0)
   assert.equal(second.layer.grouping.mode, 'groups')
   console.log('service repository cache reuse ok')
+
+  const isolatedHome = await mkdtemp(join(tmpdir(), 'vibemap-smoke-isolated-'))
+  try {
+    let isolatedCalls = 0
+    const isolated = new MapService({
+      home: isolatedHome,
+      sessionQuery,
+      logger: quietLogger,
+      isolateSessions: true,
+    })
+    isolated.setOrganizer(async () => {
+      isolatedCalls += 1
+      await new Promise(resolve => setTimeout(resolve, 20))
+      return data
+    })
+    await isolated.attach('session-isolated-1', { cwd })
+    await isolated.attach('session-isolated-2', { cwd })
+    for (const id of ['session-isolated-1', 'session-isolated-2']) {
+      let currentView = await isolated.view(id)
+      for (let attempt = 0; attempt < 100 && currentView.organization.status === 'working'; attempt += 1) {
+        await new Promise(resolve => setTimeout(resolve, 20))
+        currentView = await isolated.view(id)
+      }
+      assert.equal(currentView.organization.status, 'done')
+    }
+    assert.equal(isolatedCalls, 2, 'isolated sessions should organize independently')
+    await assert.rejects(access(join(isolatedHome, 'vibe-map', 'repos')))
+  } finally {
+    await rm(isolatedHome, { recursive: true, force: true })
+  }
+  console.log('service per-session organization isolation ok')
 
   await service.saveArchive('session-service-1')
   const saved = await service.view('session-service-1')

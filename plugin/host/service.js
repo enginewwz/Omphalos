@@ -125,10 +125,11 @@ function validatePatchTargets(base, state, layerName, patch) {
 }
 
 export class MapService {
-  constructor({ home, sessionQuery, logger = console }) {
+  constructor({ home, sessionQuery, logger = console, isolateSessions = false }) {
     this.home = home
     this.sessionQuery = sessionQuery
     this.logger = logger
+    this.isolateSessions = isolateSessions === true
     this.baseCache = new Map()
     this.dirty = new Set()
     this.scans = new Map()
@@ -339,7 +340,7 @@ export class MapService {
     if (state.organization.status === 'working' && this.organizing.has(sessionId)) return 'none'
     if (force && state.organization.status === 'working' && this.organizing.has(sessionId)) return 'none'
 
-    if (!force) {
+    if (!force && !this.isolateSessions) {
       const cached = await this.readRepoOrganization(base.cwd)
       if (cached !== undefined) {
         try {
@@ -376,7 +377,10 @@ export class MapService {
 
   scheduleModelOrganization(sessionId, base) {
     if (this.organizing.has(sessionId)) return
-    let repoPromise = this.repoOrganizing.get(base.cwd)
+    const organizationKey = this.isolateSessions
+      ? `${base.cwd}\u0000${sessionId}`
+      : base.cwd
+    let repoPromise = this.repoOrganizing.get(organizationKey)
     if (repoPromise === undefined) {
       const run = (async () => {
         if (typeof this.organizer !== 'function') throw new Error('the session model is unavailable')
@@ -384,17 +388,19 @@ export class MapService {
         if (!isRecord(data) || !Array.isArray(data.modules)) {
           throw new Error('the organizer returned an invalid result')
         }
-        try {
-          await this.writeRepoOrganization(base.cwd, data)
-        } catch (error) {
-          this.logger.warn?.('vibe-map: could not cache repository organization: %s', error instanceof Error ? error.message : String(error))
+        if (!this.isolateSessions) {
+          try {
+            await this.writeRepoOrganization(base.cwd, data)
+          } catch (error) {
+            this.logger.warn?.('vibe-map: could not cache repository organization: %s', error instanceof Error ? error.message : String(error))
+          }
         }
         return data
       })()
       repoPromise = run.finally(() => {
-        if (this.repoOrganizing.get(base.cwd) === repoPromise) this.repoOrganizing.delete(base.cwd)
+        if (this.repoOrganizing.get(organizationKey) === repoPromise) this.repoOrganizing.delete(organizationKey)
       })
-      this.repoOrganizing.set(base.cwd, repoPromise)
+      this.repoOrganizing.set(organizationKey, repoPromise)
     }
     const promise = repoPromise
       .then(data => this.completeOrganization(sessionId, base, data))
