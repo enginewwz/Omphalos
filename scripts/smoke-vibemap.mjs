@@ -98,12 +98,30 @@ assert.ok(view.tree.children.every(child => child.kind === 'cluster'), 'cluster 
 assert.equal(view.tree.children.length, 2)
 const clusteredLeaves = collectModuleLeaves(view.tree.children)
 assert.ok(clusteredLeaves.length >= 2)
+const clusteredLeafSelectors = clusteredLeaves.map(node => node.selector)
+assert.equal(new Set(clusteredLeafSelectors).size, clusteredLeafSelectors.length, 'a leaf module must not appear in two clusters')
 const clusteredAreas = clusteredLeaves.map(node => node.area)
 assert.ok(Math.max(...clusteredAreas) / Math.min(...clusteredAreas) <= 4.0001, 'leaf modules should stay within 4x across cluster platforms')
 applyPatch(state, 'latest', { clustering: { active: 'impl' } })
 view = await buildView({ base, layer: state.layers.latest, cwd: base.cwd })
 assert.equal(view.tree.children.length, 1)
 assert.equal(view.tree.children[0].clusterId, 'impl')
+applyPatch(state, 'latest', {
+  clustering: {
+    enabled: true,
+    active: null,
+    parts: [
+      { id: 'a', label: 'A', paths: ['plugin', 'docs'] },
+      { id: 'b', label: 'B', paths: ['plugin/host', 'scripts', 'README.md'] },
+    ],
+  },
+})
+view = await buildView({ base, layer: state.layers.latest, cwd: base.cwd })
+const overlappingLeaves = collectModuleLeaves(view.tree.children)
+const overlappingSelectors = overlappingLeaves.map(node => node.selector)
+assert.equal(new Set(overlappingSelectors).size, overlappingSelectors.length, 'overlapping cluster paths must not split a leaf module')
+assert.ok(overlappingSelectors.includes('group:plugin'))
+applyPatch(state, 'latest', { clustering: { enabled: false } })
 console.log('cluster platforms and isolation ok')
 
 applyPatch(state, 'latest', { mapping: { color: 'hotness' } })
@@ -280,7 +298,24 @@ try {
   const restored = await service.restoreArchive('session-service-1')
   assert.equal(restored.activeLayer, 'latest')
   await service.togglePalette('session-service-1', 'latest')
-  console.log('service save/restore/palette ok')
+  const locked = await service.apply('session-service-1', { layer: 'latest', patch: { locked: true } })
+  assert.equal(locked.layer.locked, true)
+  const unlocked = await service.apply('session-service-1', { layer: 'latest', patch: { locked: false } })
+  assert.equal(unlocked.layer.locked, false)
+  const moduleLevel = await service.setViewLevel('session-service-1', 'module')
+  assert.equal(moduleLevel.layer.viewLevel, 'module')
+  assert.equal(moduleLevel.layer.granularity, 'file')
+  assert.ok(moduleLevel.layer.collapsed.length > 0)
+  assert.equal(moduleLevel.layer.expanded.length, 0)
+  const fileLevel = await service.setViewLevel('session-service-1', 'file')
+  assert.equal(fileLevel.layer.viewLevel, 'file')
+  assert.equal(fileLevel.layer.collapsed.length, 0)
+  assert.equal(fileLevel.layer.expanded.length, 0)
+  const functionLevel = await service.setViewLevel('session-service-1', 'function')
+  assert.equal(functionLevel.layer.viewLevel, 'function')
+  assert.equal(functionLevel.layer.granularity, 'function')
+  assert.equal(functionLevel.layer.expanded.length, base.files.size)
+  console.log('service save/restore/palette/lock/level ok')
 } finally {
   await rm(home, { recursive: true, force: true })
 }

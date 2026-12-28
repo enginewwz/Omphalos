@@ -5,8 +5,8 @@ import { join, resolve } from 'node:path'
 import { buildView } from './view.js'
 import { scanRepository } from './scan.js'
 import {
-  applyPatch, cloneLayer, defaultState, normalizeState, restoreArchive, saveArchive,
-  toggleLayerPalette, touchRevision,
+  applyPatch, cloneLayer, defaultState, normalizeLayer, normalizeState, restoreArchive,
+  saveArchive, toggleLayerPalette, touchRevision, VIEW_LEVELS,
 } from './state.js'
 import { organizationLayerPatch, sanitizeOrganizationData } from './organize.js'
 import { cleanPath, isRecord, readJsonFile, toPosix, validateSessionId, writeJsonAtomic } from './util.js'
@@ -22,6 +22,8 @@ function summaryOfLayer(layer) {
     sort: layer.sort,
     sortDir: layer.sortDir,
     granularity: layer.granularity,
+    viewLevel: layer.viewLevel,
+    locked: layer.locked === true,
     grouping: {
       mode: layer.grouping.mode,
       groupCount: layer.grouping.groups.length,
@@ -567,6 +569,52 @@ export class MapService {
       const target = layerName === undefined ? preview.activeLayer : layerName
       if (target === 'archive') throw new Error('the archive is read-only; restore it to Latest to edit it')
       toggleLayerPalette(preview, target)
+      await this.saveState(preview)
+      return this.buildPayload(preview, base, preview.activeLayer)
+    })
+  }
+
+  async setViewLevel(sessionId, level) {
+    validateSessionId(sessionId)
+    if (!VIEW_LEVELS.includes(level)) throw new Error('level must be module, file, or function')
+    return this.withLock(sessionId, async () => {
+      const state = await this.readState(sessionId)
+      if (state === undefined) throw new Error('map is not attached to this session')
+      if (state.attached !== true) throw new Error('map is not attached to this session')
+      const target = state.activeLayer
+      if (target === 'archive') throw new Error('the archive is read-only; restore it to Latest to edit it')
+      const base = await this.ensureBase(sessionId, state.cwd)
+      const preview = structuredClone(state)
+      const layer = preview.layers[target]
+      if (level === 'module') {
+        if (layer.grouping.mode === 'groups') {
+          const parents = new Set(layer.grouping.groups
+            .filter(group => group.parent !== null)
+            .map(group => group.parent))
+          const leafSelectors = layer.grouping.groups
+            .filter(group => !parents.has(group.id))
+            .map(group => `group:${group.id}`)
+          leafSelectors.push('group:other')
+          layer.collapsed = leafSelectors
+        } else {
+          layer.collapsed = [...base.directories.keys()]
+            .filter(path => path !== '')
+            .sort((left, right) => left.localeCompare(right))
+        }
+        layer.expanded = []
+        layer.granularity = 'file'
+      } else if (level === 'file') {
+        layer.collapsed = []
+        layer.expanded = []
+        layer.granularity = 'file'
+      } else {
+        layer.collapsed = []
+        layer.expanded = [...base.files.keys()].sort((left, right) => left.localeCompare(right))
+        layer.granularity = 'function'
+      }
+      layer.viewLevel = level
+      preview.layers[target] = normalizeLayer(layer, `layers.${target}`)
+      touchRevision(preview)
       await this.saveState(preview)
       return this.buildPayload(preview, base, preview.activeLayer)
     })

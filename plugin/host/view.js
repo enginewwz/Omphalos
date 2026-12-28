@@ -310,6 +310,7 @@ async function makeFileNode(ctx, base, options = {}) {
         path: fn.path,
         fileType,
         moduleKey,
+        clusterId: ctx.clusterId ?? null,
         loc: fn.loc,
         bytes: fn.bytes,
         functions: 1,
@@ -336,6 +337,7 @@ async function makeFileNode(ctx, base, options = {}) {
     path: base.path,
     fileType,
     moduleKey,
+    clusterId: ctx.clusterId ?? null,
     loc: base.loc,
     bytes: base.bytes,
     functions: Number(base.functionCount ?? 0),
@@ -402,6 +404,7 @@ async function makeDirectoryNode(ctx, base) {
       path: base.path,
       fileType: metrics.fileType,
       moduleKey: base.path.split('/')[0],
+      clusterId: ctx.clusterId ?? null,
       loc: metrics.loc,
       bytes: metrics.bytes,
       functions: metrics.functions,
@@ -437,6 +440,7 @@ async function makeDirectoryNode(ctx, base) {
     path: base.path,
     fileType: metrics.fileType,
     moduleKey: base.path.split('/')[0],
+    clusterId: ctx.clusterId ?? null,
     loc: metrics.loc,
     bytes: metrics.bytes,
     functions: metrics.functions,
@@ -687,6 +691,7 @@ async function buildGroupNode(ctx, info, ancestorSelectors) {
     path: '',
     fileType: metrics.fileType,
     moduleKey: group.id,
+    clusterId: ctx.clusterId ?? null,
     loc: metrics.loc,
     bytes: metrics.bytes,
     functions: metrics.functions,
@@ -748,19 +753,77 @@ async function buildDirectoryRoot(ctx) {
   return children
 }
 
+function chooseCluster(parts, files) {
+  let best = parts[0] ?? null
+  let bestScore = Number.NEGATIVE_INFINITY
+  for (const part of parts) {
+    let score = 0
+    for (const file of files) {
+      let bestPrefix = 0
+      for (const prefix of part.paths) {
+        if (fileMatchesPaths(file.path, [prefix])) bestPrefix = Math.max(bestPrefix, prefix.length)
+      }
+      if (bestPrefix > 0) score += 1000 + bestPrefix
+    }
+    if (score > bestScore) {
+      best = part
+      bestScore = score
+    }
+  }
+  return best
+}
+
+/**
+ * Cluster parts are visual partitions. Assign complete leaf modules to one
+ * part so that a module never appears in two cluster platforms. Directory
+ * mode has file-level leaves, so files are assigned individually there.
+ * Hidden/document filters intentionally do not move a module between parts.
+ */
+function clusterFileAssignment(ctx, parts) {
+  const assignment = new Map(parts.map(part => [part.id, new Set()]))
+  if (parts.length === 0) return assignment
+  if (ctx.layer.grouping.mode === 'groups') {
+    const unblurredLayer = {
+      ...ctx.layer,
+      hidden: [],
+      filters: { ...(ctx.layer.filters ?? {}), hideDocuments: false },
+    }
+    const analysis = analyzeGrouped({ ...ctx, layer: unblurredLayer, allowedFiles: null })
+    const leafInfos = []
+    const collect = info => {
+      if (info.leafModule) leafInfos.push(info)
+      for (const child of info.childInfos) collect(child)
+    }
+    for (const root of analysis.roots) collect(root)
+    if (analysis.otherInfo !== null) collect(analysis.otherInfo)
+    for (const info of leafInfos) {
+      if (info.allFiles.length === 0) continue
+      const part = chooseCluster(parts, info.allFiles)
+      if (part === null) continue
+      for (const file of info.allFiles) assignment.get(part.id).add(file.path)
+    }
+  } else {
+    for (const file of ctx.base.files.values()) {
+      const part = chooseCluster(parts, [file])
+      if (part === null) continue
+      assignment.get(part.id).add(file.path)
+    }
+  }
+  return assignment
+}
+
 async function buildClusterRoot(ctx) {
   const clustering = ctx.layer.clustering
   if (clustering?.enabled !== true || clustering.parts.length === 0) return null
   const parts = clustering.active === null
     ? clustering.parts
     : clustering.parts.filter(part => part.id === clustering.active)
+  const assignment = clusterFileAssignment(ctx, clustering.parts)
   const nodes = []
   for (const [partIndex, part] of parts.entries()) {
-    const allowedFiles = new Set()
-    for (const file of ctx.base.files.values()) {
-      if (fileMatchesPaths(file.path, part.paths)) allowedFiles.add(file.path)
-    }
-    const childCtx = { ...ctx, allowedFiles }
+    const allowedFiles = assignment.get(part.id) ?? new Set()
+    if (allowedFiles.size === 0) continue
+    const childCtx = { ...ctx, allowedFiles, clusterId: part.id }
     const children = ctx.layer.grouping.mode === 'groups'
       ? await buildGroupedRoot(childCtx)
       : await buildDirectoryRoot(childCtx)

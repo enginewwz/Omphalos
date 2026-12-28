@@ -11,11 +11,13 @@ export const GROUPING_MODES = ['directory', 'groups']
 export const EMPHASIS_LEVELS = ['focus', 'related', 'context']
 export const MARK_KINDS = ['planned', 'changed']
 export const LAYER_VIEWS = ['latest', 'archive']
+export const VIEW_LEVELS = ['module', 'file', 'function']
 
 const PATCH_KEYS = new Set([
   'mapping', 'sort', 'sortDir', 'grouping', 'granularity', 'emphasis', 'style',
   'scores', 'importance', 'notes', 'filters', 'hide', 'show', 'collapse', 'expand',
-  'focus', 'settings', 'marks', 'clustering',
+  'focus', 'settings', 'marks', 'clustering', 'locked',
+  'viewLevel',
 ])
 
 const MAX_NOTE_LENGTH = 4000
@@ -44,6 +46,8 @@ export function defaultLayer() {
     sortDir: 'desc',
     grouping: { mode: 'directory', groups: [] },
     granularity: 'file',
+    viewLevel: 'file',
+    locked: false,
     collapsed: [],
     expanded: [],
     hidden: [],
@@ -426,6 +430,22 @@ function applyColorSnapshot(layer, snapshot) {
   }
 }
 
+function deriveViewLevel(granularity, grouping, collapsed, expanded) {
+  if (granularity === 'function' && expanded.length > 0) return 'function'
+  if (grouping.mode === 'groups') {
+    const parents = new Set(grouping.groups
+      .filter(group => group.parent !== null)
+      .map(group => group.parent))
+    const leaves = grouping.groups
+      .filter(group => !parents.has(group.id))
+      .map(group => `group:${group.id}`)
+    leaves.push('group:other')
+    if (leaves.every(selector => collapsed.includes(selector))) return 'module'
+    return 'file'
+  }
+  return 'file'
+}
+
 export function normalizeLayer(raw = {}, label = 'layer') {
   if (!isRecord(raw)) throw new Error(`${label} must be an object`)
   const base = defaultLayer()
@@ -456,14 +476,22 @@ export function normalizeLayer(raw = {}, label = 'layer') {
   if (focus !== null) selectorValue(focus, `${label}.focus`)
   const style = normalizeStyle(raw.style, `${label}.style`)
   const palette = normalizePalette(raw.palette, `${label}.palette`, mapping, style)
+  const grouping = normalizeGrouping(raw.grouping, `${label}.grouping`)
+  const collapsed = stringList(raw.collapsed, `${label}.collapsed`)
+  const expanded = stringList(raw.expanded, `${label}.expanded`)
+  const viewLevel = VIEW_LEVELS.includes(raw.viewLevel)
+    ? raw.viewLevel
+    : deriveViewLevel(granularity, grouping, collapsed, expanded)
   return {
     mapping,
     sort,
     sortDir,
-    grouping: normalizeGrouping(raw.grouping, `${label}.grouping`),
+    grouping,
     granularity,
-    collapsed: stringList(raw.collapsed, `${label}.collapsed`),
-    expanded: stringList(raw.expanded, `${label}.expanded`),
+    viewLevel,
+    locked: raw.locked === true,
+    collapsed,
+    expanded,
     hidden: stringList(raw.hidden, `${label}.hidden`),
     emphasis: normalizeEmphasis(raw.emphasis, `${label}.emphasis`),
     style,
@@ -714,6 +742,14 @@ export function applyPatch(state, layerName, patch) {
   if (patch.focus !== undefined) {
     if (patch.focus === null) next.focus = null
     else next.focus = selectorValue(patch.focus, 'patch.focus')
+  }
+  if (patch.locked !== undefined) {
+    if (typeof patch.locked !== 'boolean') throw new Error('patch.locked must be a boolean')
+    next.locked = patch.locked
+  }
+  if (patch.viewLevel !== undefined) {
+    if (!VIEW_LEVELS.includes(patch.viewLevel)) throw new Error('patch.viewLevel must be module, file, or function')
+    next.viewLevel = patch.viewLevel
   }
   next = normalizeLayer(next, `layers.${target}`)
   const afterColor = colorSnapshot(next)

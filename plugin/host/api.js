@@ -71,6 +71,10 @@ export function registerApi(webServer, service, logger = console, options = {}) 
             force: body.force === true,
           }))
         }
+        if (method === 'POST' && path === '/level') {
+          const body = await readJson(request)
+          return send(response, 200, await service.setViewLevel(sessionIdOf(body.sessionId), body.level))
+        }
         if (method === 'POST' && path === '/detach') {
           const body = await readJson(request)
           return send(response, 200, await service.detach(sessionIdOf(body.sessionId)))

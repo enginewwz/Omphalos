@@ -79,6 +79,15 @@ window.__ModuleLoader__.load({
         'granularity.label': 'Granularity',
         'granularity.file': 'Files',
         'granularity.function': 'Functions',
+        'level.label': 'Default level',
+        'level.module': 'Modules',
+        'level.file': 'Files',
+        'level.function': 'Functions',
+        'level.tooltip': 'Reset the map to this default level of detail',
+        'lock.off': 'Lock',
+        'lock.on': 'Locked',
+        'lock.tooltip.off': 'Prevent clicks from expanding or collapsing blocks',
+        'lock.tooltip.on': 'Clicks no longer expand or collapse blocks; click to unlock',
         'documents.hide': 'Hide docs',
         'documents.show': 'Show docs',
         'documents.tooltip': 'Hide or show Markdown/text documentation in the active layer',
@@ -218,6 +227,15 @@ window.__ModuleLoader__.load({
         'granularity.label': '粒度',
         'granularity.file': '文件',
         'granularity.function': '函数',
+        'level.label': '默认粒度',
+        'level.module': '模块',
+        'level.file': '文件',
+        'level.function': '函数',
+        'level.tooltip': '按这个默认粒度重新展开/收回地图',
+        'lock.off': '锁定',
+        'lock.on': '已锁定',
+        'lock.tooltip.off': '启用后点击块不再展开或收回',
+        'lock.tooltip.on': '点击块不再展开或收回；再次点击解锁',
         'documents.hide': '隐藏文档',
         'documents.show': '显示文档',
         'documents.tooltip': '在当前图层隐藏或显示 Markdown/文本等文档文件',
@@ -600,11 +618,13 @@ window.__ModuleLoader__.load({
       return String(Math.round(number))
     }
 
-    function findNode(node, selector) {
+    function findNode(node, selector, clusterId) {
       if (!node) return undefined
-      if (node.selector === selector) return node
+      if (node.selector === selector && (clusterId === undefined || clusterId === null || node.clusterId === clusterId)) {
+        return node
+      }
       for (const child of node.children ?? []) {
-        const result = findNode(child, selector)
+        const result = findNode(child, selector, clusterId)
         if (result !== undefined) return result
       }
       return undefined
@@ -764,7 +784,9 @@ window.__ModuleLoader__.load({
     const MIN_HEIGHT_NORM = 0.1
     const ZERO_LEAF_HEIGHT_NORM = Math.min(MIN_HEIGHT_NORM / 2, 0.06)
     const MIN_LABEL_FONT = 8
-    const MAX_LABEL_FONT = 22
+    // Labels grow with the block's projected screen size (and therefore with
+    // zoom), clamped between these screen-space limits.
+    const MAX_LABEL_FONT = 56
     const ROTATE_YAW_SPEED = 0.008
     const ROTATE_ELEVATION_SPEED = 0.006
     const FIT_PADDING = 20
@@ -973,17 +995,28 @@ window.__ModuleLoader__.load({
     }
 
     function findHit(x, y, hits) {
-      // Leaves win over container floors. A transparent expanded-container
-      // floor can cover the screen projection of its far children; without
-      // this priority those far children would become unclickable.
-      for (const floorPass of [false, true]) {
-        for (let index = hits.length - 1; index >= 0; index -= 1) {
-          const hit = hits[index]
-          if (Boolean(hit.floor) !== floorPass) continue
-          if (pointInPolygon(x, y, hit.polygon)) return hit.node
+      // Leaves win over container floors.
+      for (let index = hits.length - 1; index >= 0; index -= 1) {
+        const hit = hits[index]
+        if (hit.floor) continue
+        if (pointInPolygon(x, y, hit.polygon)) return hit.node
+      }
+      // Among nested floors, the deeper container is the more specific target.
+      // Depth ordering would make a nearer parent floor block a far child floor
+      // even in top view, where front/back occlusion does not apply.
+      let best = null
+      for (const hit of hits) {
+        if (!hit.floor) continue
+        if (!pointInPolygon(x, y, hit.polygon)) continue
+        if (
+          best === null
+          || hit.level > best.level
+          || (hit.level === best.level && hit.order > best.order)
+        ) {
+          best = hit
         }
       }
-      return null
+      return best?.node ?? null
     }
 
     function Legend({ payload, t }) {
@@ -1053,7 +1086,9 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'vibemap-legend', 'aria-hidden': false }, items)
     }
 
-    function MapCanvas({ payload, selected, t, otherLabel, onActivate }) {
+    function MapCanvas({
+      payload, selected, selectedCluster, locked, lockDisabled, onToggleLock, t, otherLabel, onActivate,
+    }) {
       const wrapRef = useRef(null)
       const canvasRef = useRef(null)
       const glCanvasRef = useRef(null)
@@ -1355,7 +1390,14 @@ window.__ModuleLoader__.load({
           if (type === 'floor') record.floor = polygon
           else record.top = polygon
           geometry.set(entry.node.selector, record)
-          hits.push({ node: entry.node, polygon: hitPolygon, order, depth: hitDepth, floor: type === 'floor' })
+          hits.push({
+            node: entry.node,
+            polygon: hitPolygon,
+            order,
+            level: entry.level,
+            depth: hitDepth,
+            floor: type === 'floor',
+          })
           order += 1
         }
 
@@ -1436,6 +1478,8 @@ window.__ModuleLoader__.load({
           : plane[0] * x + plane[1] * y + plane[2]
 
         const labelOccluded = (node, polygon) => {
+          // Top view has no front/back occlusion; only vertical nesting matters.
+          if (topViewRef.current) return false
           const bounds = boundsOfPolygon(polygon)
           const x = bounds.x + bounds.w / 2
           const y = bounds.y + bounds.h / 2
@@ -1464,8 +1508,15 @@ window.__ModuleLoader__.load({
             context.restore()
           }
           if (node.focused) outline(1.5, 0.9, [4, 3])
-          if (hover?.selector === node.selector) outline(1.5, 0.8)
-          if (selected === node.selector) {
+          if (
+            hover?.selector === node.selector
+            && (hover.clusterId ?? null) === (node.clusterId ?? null)
+          ) {
+            outline(1.5, 0.8)
+          }
+          if (selected === node.selector && (
+            selectedCluster === undefined || selectedCluster === null || node.clusterId === selectedCluster
+          )) {
             context.save()
             polygonPath(context, polygon)
             context.strokeStyle = rgba(theme.accentRgb, 0.22)
@@ -1511,7 +1562,7 @@ window.__ModuleLoader__.load({
           remember(entry, 'floor', polygon, polygon, entryBaseDepth(entry))
           // Parent containers do not draw their white pill over children.
           // Only grouping containers keep a structural label while expanded.
-          if (entry.node.kind === 'group' || entry.node.kind === 'cluster') {
+          if (!topViewRef.current && (entry.node.kind === 'group' || entry.node.kind === 'cluster')) {
             paintLabel({ node: entry.node, polygon, container: true })
           }
           paintHighlight(entry.node, polygon)
@@ -1610,7 +1661,7 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         drawRef.current()
-      }, [layout, selected, hover?.selector, size.w, size.h, themeVersion, otherLabel])
+      }, [layout, selected, selectedCluster, hover?.selector, hover?.clusterId, size.w, size.h, themeVersion, otherLabel])
 
       useEffect(() => {
         const canvas = canvasRef.current
@@ -1716,7 +1767,12 @@ window.__ModuleLoader__.load({
         }
         setPointer(point)
         const node = hitAt(point)
-        setHover(previous => previous?.selector === node?.selector ? previous : node)
+        setHover(previous => (
+          previous?.selector === node?.selector
+          && (previous?.clusterId ?? null) === (node?.clusterId ?? null)
+            ? previous
+            : node
+        ))
       }
 
       const finishPointer = event => {
@@ -1830,6 +1886,14 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'vibemap-btn',
+            title: t(locked ? 'lock.tooltip.on' : 'lock.tooltip.off'),
+            'aria-pressed': locked === true,
+            disabled: lockDisabled === true,
+            onClick: onToggleLock,
+          }, t(locked ? 'lock.on' : 'lock.off')),
+          h('button', {
+            type: 'button',
+            className: 'vibemap-btn',
             title: t('drag.tooltip'),
             'aria-pressed': dragMode === 'rotate',
             onClick: toggleDragMode,
@@ -1854,6 +1918,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const [notice, setNotice] = useState('')
       const [selected, setSelected] = useState(null)
+      const [selectedCluster, setSelectedCluster] = useState(null)
       const [describing, setDescribing] = useState(false)
       const [retryToken, setRetryToken] = useState(0)
       const busyRef = useRef(false)
@@ -1865,6 +1930,7 @@ window.__ModuleLoader__.load({
         let cancelled = false
         setData(null)
         setSelected(null)
+        setSelectedCluster(null)
         setError('')
         setNotice('')
         setLoading(true)
@@ -1923,6 +1989,7 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         setSelected(null)
+        setSelectedCluster(null)
       }, [data?.activeLayer, sessionId])
 
       useEffect(() => {
@@ -1933,12 +2000,18 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         if (!selected || data?.tree === undefined) return
-        if (findNode(data.tree, selected) === undefined) setSelected(null)
-      }, [data, selected])
+        const found = findNode(data.tree, selected, selectedCluster)
+        if (found === undefined) {
+          setSelected(null)
+          setSelectedCluster(null)
+        } else if (selectedCluster === null && found.clusterId) {
+          setSelectedCluster(found.clusterId)
+        }
+      }, [data, selected, selectedCluster])
 
       const activeLayer = data?.activeLayer ?? 'latest'
       const readOnlyArchive = activeLayer === 'archive'
-      const node = selected ? findNode(data?.tree, selected) : undefined
+      const node = selected ? findNode(data?.tree, selected, selectedCluster) : undefined
 
       async function runAction(task, options = {}) {
         if (busyRef.current) return undefined
@@ -1949,7 +2022,10 @@ window.__ModuleLoader__.load({
         try {
           const next = await task()
           if (next !== undefined) setData(next)
-          if (options.clearSelection === true) setSelected(null)
+          if (options.clearSelection === true) {
+            setSelected(null)
+            setSelectedCluster(null)
+          }
           return next
         } catch (cause) {
           setError(messageOf(cause))
@@ -1979,6 +2055,7 @@ window.__ModuleLoader__.load({
           return
         }
         setSelected(null)
+        setSelectedCluster(null)
         return runAction(() => api('/apply', {
           method: 'POST',
           body: JSON.stringify({ sessionId, layer: target, patch: {}, activate: true }),
@@ -2012,6 +2089,7 @@ window.__ModuleLoader__.load({
           return
         }
         setSelected(null)
+        setSelectedCluster(null)
         return runAction(async () => {
           const next = await api('/restore', {
             method: 'POST',
@@ -2037,6 +2115,20 @@ window.__ModuleLoader__.load({
           setNotice(t('palette.done'))
           return next
         })
+      }
+
+      function setDisplayLevel(level) {
+        if (!data || busyRef.current || readOnlyArchive || data.organization?.status === 'working') return
+        if (!['module', 'file', 'function'].includes(level)) return
+        return runAction(() => api('/level', {
+          method: 'POST',
+          body: JSON.stringify({ sessionId, level }),
+        }))
+      }
+
+      function toggleLock() {
+        if (!data || readOnlyArchive || data.organization?.status === 'working') return
+        return applyPatch({ locked: data.layer?.locked !== true })
       }
 
       function toggleClustering() {
@@ -2080,6 +2172,7 @@ window.__ModuleLoader__.load({
 
       function detachMap() {
         setSelected(null)
+        setSelectedCluster(null)
         return runAction(() => api('/detach', {
           method: 'POST',
           body: JSON.stringify({ sessionId }),
@@ -2095,8 +2188,10 @@ window.__ModuleLoader__.load({
 
       function toggleNode(target) {
         setSelected(target.selector)
+        setSelectedCluster(target.clusterId ?? null)
         if (!data || busyRef.current || readOnlyArchive) return
         const layer = data.layer
+        if (layer.locked === true) return
         let patch
         if (target.kind === 'dir' || target.kind === 'group') {
           patch = layer.collapsed.includes(target.selector)
@@ -2300,6 +2395,8 @@ window.__ModuleLoader__.load({
       const folderCollapsed = isFolder ? layer.collapsed.includes(selectedNode.selector) : false
       const functionsOpen = isFileTree ? layer.expanded.includes(selectedNode.selector) : false
       const hideDocuments = layer.filters?.hideDocuments === true
+      const locked = layer.locked === true
+      const lockDisabled = busy || organizationWorking || readOnlyArchive
 
       return h('div', { className: 'vibemap-page' },
         h('div', { className: 'vibemap-bar' },
@@ -2408,6 +2505,21 @@ window.__ModuleLoader__.load({
             ),
           ),
           h('span', { className: 'vibemap-spacer' }),
+          h('div', {
+            className: 'vibemap-segment',
+            role: 'group',
+            'aria-label': t('level.label'),
+          },
+            ['module', 'file', 'function'].map(level => h('button', {
+              key: level,
+              type: 'button',
+              className: 'vibemap-segment-button',
+              'aria-pressed': layer.viewLevel === level,
+              disabled: busy || organizationWorking || readOnlyArchive,
+              title: t('level.tooltip'),
+              onClick: () => setDisplayLevel(level),
+            }, t(`level.${level}`))),
+          ),
           h('label', { className: 'vibemap-field' },
             h('span', null, t('granularity.label')),
             h('select', {
@@ -2435,6 +2547,10 @@ window.__ModuleLoader__.load({
               key: sessionId,
               payload: data,
               selected,
+              selectedCluster,
+              locked,
+              lockDisabled,
+              onToggleLock: toggleLock,
               t,
               otherLabel,
               onActivate: toggleNode,
@@ -2453,7 +2569,7 @@ window.__ModuleLoader__.load({
                   (isFolder || showFileToggle) && h('button', {
                     type: 'button',
                     className: 'vibemap-btn',
-                    disabled: busy || organizationWorking || readOnlyArchive,
+                    disabled: busy || organizationWorking || readOnlyArchive || locked,
                     onClick: toggleSelected,
                   }, isFolder
                     ? t(folderCollapsed ? 'detail.expand' : 'detail.collapse')
