@@ -18,11 +18,11 @@ function mappingSchema() {
   return {
     type: 'object',
     additionalProperties: false,
-    description: 'Choose which properties drive the map. Defaults: area=loc, height=functions, color=fileType. score is the model/user-defined relevance value (0..1); functions is the per-file function count parsed by ctags.',
+    description: 'Choose which properties drive the map. Defaults: area=moduleSize, height=importance, color=module for non-git repositories and hotness for git repositories. score is relevance to the current user question; importance is structural importance judged by the model; hotness is the count of recent commits touching the leaf; moduleSize is sqrt(lines of code × files), with leaf-module display areas kept within 4×.',
     properties: {
-      area: { type: 'string', enum: ['loc', 'bytes', 'score'], description: 'Area weight.' },
-      height: { type: 'string', enum: ['loc', 'bytes', 'score', 'functions'], description: 'Cuboid height. functions uses the per-file function count parsed by ctags.' },
-      color: { type: 'string', enum: ['fileType', 'loc', 'bytes', 'score', 'module'], description: 'Cuboid color.' },
+      area: { type: 'string', enum: ['loc', 'bytes', 'score', 'moduleSize'], description: 'Area weight.' },
+      height: { type: 'string', enum: ['loc', 'bytes', 'score', 'functions', 'importance', 'hotness'], description: 'Cuboid height.' },
+      color: { type: 'string', enum: ['fileType', 'loc', 'bytes', 'score', 'module', 'hotness', 'importance'], description: 'Cuboid color. module is the default module palette; score is the relevance gradient.' },
     },
   }
 }
@@ -31,22 +31,23 @@ function groupingSchema() {
   return {
     type: 'object',
     additionalProperties: false,
-    description: 'How to group files. directory keeps the working-directory tree; groups replaces the top level with named module groups. Group paths are repo-relative directory/file prefixes; unmatched files go to an Other group.',
+    description: 'How to group files. directory keeps the working-directory tree; groups replaces the top level with named modules. groups is a flat list: a module with parent set to another module id is a child of that module. Parent modules must not list paths; leaf modules (no child modules) contain path prefixes. Group paths are repo-relative directory/file prefixes; unmatched files go to an Other group. Leaf modules start collapsed, so their files stay hidden until expanded.',
     properties: {
       mode: { type: 'string', enum: ['directory', 'groups'], description: 'directory or groups.' },
       groups: {
         type: 'array',
-        description: 'Top-level modules for groups mode.',
+        description: 'Flat module list for groups mode. Use parent to build a hierarchy; leaf modules contain paths, parent modules contain child modules.',
         items: {
           type: 'object',
           additionalProperties: false,
           properties: {
             id: { type: 'string', description: 'Optional stable id; generated when omitted.' },
             label: { type: 'string', description: 'Display label.' },
+            parent: { ...NULLABLE_STRING, description: 'Parent module id, or null/omitted for a root module.' },
             paths: {
               type: 'array',
               items: { type: 'string' },
-              description: 'Repo-relative file or directory paths included in this group.',
+              description: 'Repo-relative file or directory paths included directly in this module. Parent modules must leave this empty; leaf modules must fill it.',
             },
           },
           required: ['label', 'paths'],
@@ -57,6 +58,46 @@ function groupingSchema() {
   }
 }
 
+function clusteringSchema() {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    description: 'Experimental independent cluster platforms. parts splits the project into separately displayed, preferably disjoint rectangles (up to 4 at startup; more can be requested later). enabled toggles the clustered view; active isolates one cluster id or null for all.',
+    properties: {
+      enabled: { type: 'boolean', description: 'Show or hide the independent cluster platforms.' },
+      active: { ...NULLABLE_STRING, description: 'Cluster id to isolate, or null to show all clusters.' },
+      parts: {
+        type: 'array',
+        description: 'Independent project parts, each with path prefixes. Unrelated parts such as implementation and tests can be separated.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            id: { type: 'string', description: 'Optional stable id; generated when omitted.' },
+            label: { type: 'string', description: 'Display label.' },
+            paths: { type: 'array', items: { type: 'string' }, description: 'Repo-relative file or directory prefixes.' },
+          },
+          required: ['label', 'paths'],
+        },
+      },
+    },
+  }
+}
+
+function settingsSchema() {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    description: 'Behaviour settings for this layer. relevanceColoring lets the agent proactively recolor modules by relevance when the user asks a project question. changeHighlighting lets the agent mark planned edits and completed changes. Colors are CSS colors.',
+    properties: {
+      relevanceColoring: { type: 'boolean', description: 'Enable proactive relevance-gradient coloring.' },
+      changeHighlighting: { type: 'boolean', description: 'Enable planned and changed edit highlights.' },
+      plannedColor: { type: 'string', description: 'CSS color for planned changes.' },
+      changedColor: { type: 'string', description: 'CSS color for completed changes.' },
+    },
+  }
+}
+
 export function toolParameters() {
   return {
     type: 'object',
@@ -64,29 +105,24 @@ export function toolParameters() {
     properties: {
       action: {
         type: 'string',
-        enum: ['inspect', 'update'],
-        description: 'inspect returns a compact overview and optionally drills into one selector. update applies patch to a layer.',
-      },
-      layer: {
-        type: 'string',
-        enum: ['auto', 'manual'],
-        description: 'Layer to update. Defaults to auto. Use manual (with activate=true) for explicit user styling instructions.',
+        enum: ['inspect', 'update', 'toggle-palette'],
+        description: 'inspect returns a compact overview of the latest layer and optionally drills into one selector. update applies patch to the latest layer. toggle-palette switches the latest layer between the default module palette and the previous color scheme.',
       },
       activate: {
         type: 'boolean',
-        description: 'When true, switch the displayed layer to the updated layer.',
+        description: 'For update: when true, switch the displayed view to Latest after updating.',
       },
       path: {
         type: 'string',
-        description: 'Inspect-only selector: repo-relative file/directory path or group:<id>. Omit for a top-level overview.',
+        description: 'Inspect-only selector: repo-relative file/directory path, group:<id>, or cluster:<id>. Omit for a top-level overview.',
       },
       patch: {
         type: 'object',
         additionalProperties: false,
-        description: 'Changes to apply. Only supplied fields change. Directory/group target selections inherit down to their leaf cells.',
+        description: 'Changes to apply to the latest layer. Only supplied fields change. Directory/group target selections inherit down to their leaf cells.',
         properties: {
           mapping: mappingSchema(),
-          sort: { type: 'string', enum: ['loc', 'bytes', 'score', 'name'], description: 'Sibling ordering metric.' },
+          sort: { type: 'string', enum: ['loc', 'bytes', 'score', 'name', 'importance', 'hotness', 'moduleSize'], description: 'Sibling ordering metric.' },
           sortDir: { type: 'string', enum: ['asc', 'desc'], description: 'Sort direction.' },
           grouping: groupingSchema(),
           granularity: { type: 'string', enum: ['file', 'function'], description: 'Leaf granularity. Function children load lazily for expanded files.' },
@@ -133,7 +169,20 @@ export function toolParameters() {
           },
           scores: {
             type: 'array',
-            description: 'Per-selector relevance score (0..1), used when mapping area/height/color or sorting by score. Use null to clear.',
+            description: 'Per-selector relevance score (0..1) for the current question. Use null to clear. Set mapping.color="score" to display it as a gradient.',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                path: { type: 'string', description: 'Selector.' },
+                score: { ...NULLABLE_NUMBER, description: '0..1, or null to clear.' },
+              },
+              required: ['path', 'score'],
+            },
+          },
+          importance: {
+            type: 'array',
+            description: 'Per-selector architectural importance (0..1), used by the default height mapping. Use null to clear.',
             items: {
               type: 'object',
               additionalProperties: false,
@@ -157,10 +206,31 @@ export function toolParameters() {
               required: ['path', 'text'],
             },
           },
+          settings: settingsSchema(),
+          marks: {
+            type: 'array',
+            description: 'Before an edit, mark expected targets as planned. After the edit, switch them to changed. Use kind null to clear a mark. Marks inherit from directories/groups to leaves.',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                path: { type: 'string', description: 'Selector.' },
+                kind: {
+                  oneOf: [
+                    { type: 'string', enum: ['planned', 'changed'] },
+                    { type: 'null', const: null },
+                  ],
+                  description: 'planned, changed, or null.',
+                },
+              },
+              required: ['path', 'kind'],
+            },
+          },
+          clustering: clusteringSchema(),
           hide: { type: 'array', items: { type: 'string' }, description: 'Hide selectors from the map (visual only; files are not deleted).' },
           show: { type: 'array', items: { type: 'string' }, description: 'Restore hidden selectors.' },
-          collapse: { type: 'array', items: { type: 'string' }, description: 'Collapse directory/group selectors, or collapse a file in function mode.' },
-          expand: { type: 'array', items: { type: 'string' }, description: 'Expand directory/group selectors, or load functions for a file.' },
+          collapse: { type: 'array', items: { type: 'string' }, description: 'Collapse directory/group selectors. Leaf modules start collapsed; collapsing a parent module hides its child modules.' },
+          expand: { type: 'array', items: { type: 'string' }, description: 'Expand directory/group selectors to show children, or load functions for a file.' },
           focus: { ...NULLABLE_STRING, description: 'Focus selector, or null.' },
         },
       },
@@ -173,11 +243,15 @@ export function toolDescription() {
   return [
     'Inspect or update the Vibe Map attached to this Session.',
     'It changes only the map presentation state; it never edits source files.',
-    'Use action=update with patch for semantic changes; use layer=auto for unprompted relevance/change annotations, and layer=manual with activate=true when the user explicitly asks how the map should look.',
-    'Selectors are repository-relative paths. A directory/group selector applies emphasis, style, and score to its descendant leaf cells; functions use path#name@line selectors. Notes are exact to a selector.',
-    'Scores are 0..1 and can encode any model-chosen criterion; mapping area/height/color and sort can reference score. Height can also reference functions (the per-file function count parsed by ctags). The initial display is directory-grouped, area=loc, height=functions, color=fileType.',
-    'Use notes to attach short, useful explanations or orientation to a block; the user sees them after clicking that block.',
-    'filters.hideDocuments hides Markdown/text documentation files from the layer whose filter is changed.',
+    'You always write the latest layer. The archive is a user-controlled snapshot; never try to edit it.',
+    'The default view shows leaf modules (at most 16 at first organization, with parent modules for related modules); their files stay hidden until a module is expanded. Use grouping with a flat group list and parent ids to change module granularity or to detail a submodule; the earlier 16-leaf limit does not apply to later changes. Leaf modules contain path prefixes, parent modules contain child modules.',
+    'Default mappings: area=moduleSize (sqrt(lines × files), leaf areas within 4×), height=importance (your 0..1 judgment), color=module or hotness. Set mapping.color="score" and scores to show a relevance gradient. Set mapping.height="hotness" to use recent commit churn.',
+    'When the user asks a question about the project, proactively assign relevance scores 0..1 to the relevant modules and set mapping.color="score", so the map becomes a relevance gradient, unless settings.relevanceColoring is false.',
+    'Before editing files, mark the selectors you expect to change with marks kind="planned"; after editing, switch them to kind="changed". Use marks kind=null to clear stale marks. The default planned and changed colors are amber and green; settings can change them or turn changeHighlighting off.',
+    'Use importance 0..1 for structural importance; it drives the default height. Parent modules and leaf modules can both receive importance; children inherit when they have no own value.',
+    'Use clustering.parts (up to 4 at startup) to define independent project parts such as implementation and tests, and clustering.enabled / clustering.active to show or isolate them. This feature is experimental and off by default.',
+    'settings exposes relevanceColoring and changeHighlighting toggles and the planned/changed colors. Use action="toggle-palette" to switch between the default module palette and the previous color scheme. For one-off colors use style.',
+    'Selectors are repository-relative paths. A directory/group selector applies emphasis, style, score, importance and marks to descendants; notes are exact to the selector. Functions use path#name@line selectors. Group and cluster selectors are group:<id> and cluster:<id>.',
     'Prefer emphasis, score, mapping, and sorting over hide. Hide only when the user explicitly asks to remove or collapse unrelated content from the map.',
   ].join(' ')
 }
@@ -204,15 +278,25 @@ function nodeLine(node) {
   const bits = [`${node.selector}`, `(${kind})`, `${fmtNumber(node.loc)} LoC`]
   if (node.fileType) bits.push(node.fileType)
   if (node.emphasis) bits.push(node.emphasis)
-  if (node.score > 0 && node.kind !== 'dir' && node.kind !== 'group') bits.push(`score ${node.score.toFixed(2)}`)
+  if (node.score > 0) bits.push(`relevance ${node.score.toFixed(2)}`)
+  if (node.importance > 0) bits.push(`importance ${node.importance.toFixed(2)}`)
+  if (node.markKind) bits.push(`mark ${node.markKind}`)
+  if (node.isModuleLeaf) bits.push('leaf module')
   if (node.note) bits.push('has note')
   return `- ${bits.join(' · ')}`
 }
 
 function layerFacts(layer) {
+  const parents = new Set(layer.grouping.groups
+    .filter(group => group.parent !== null)
+    .map(group => group.parent))
+  const leafModules = layer.grouping.groups.filter(group => !parents.has(group.id)).length
   const groups = layer.grouping.mode === 'groups'
-    ? `groups:${layer.grouping.groups.map(group => `group:${group.id}=${group.label}`).join(', ') || '(none)'}`
+    ? `groups:${layer.grouping.groups.length} (leaf modules ${leafModules})`
     : 'groups:directory'
+  const clustering = layer.clustering?.enabled === true
+    ? `clusters:on (${layer.clustering.active ?? 'all'}; ${layer.clustering.parts.length} parts)`
+    : `clusters:off (${layer.clustering?.parts?.length ?? 0} parts)`
   return [
     `mapping area=${layer.mapping.area}, height=${layer.mapping.height}, color=${layer.mapping.color}`,
     `sort=${layer.sort} ${layer.sortDir}`,
@@ -220,7 +304,15 @@ function layerFacts(layer) {
     groups,
     `hidden=${layer.hidden.length}`,
     `notes=${Object.keys(layer.notes ?? {}).length}`,
+    `importance=${Object.keys(layer.importance ?? {}).length}`,
+    `marks=${Object.keys(layer.marks ?? {}).length}`,
     `hideDocuments=${layer.filters?.hideDocuments === true}`,
+    `relevanceColoring=${layer.settings?.relevanceColoring !== false}`,
+    `changeHighlighting=${layer.settings?.changeHighlighting !== false}`,
+    `plannedColor=${layer.settings?.plannedColor ?? ''}`,
+    `changedColor=${layer.settings?.changedColor ?? ''}`,
+    clustering,
+    `palette=${layer.palette?.mode ?? 'default'}${layer.palette?.previous ? ' (previous available)' : ''}`,
   ].join('; ')
 }
 
@@ -229,12 +321,16 @@ export function formatInspect(info) {
   const payload = view
   const layer = payload.layer
   const lines = []
-  lines.push(`Vibe Map · active layer ${state.activeLayer}`)
+  lines.push(`Vibe Map · displayed view ${state.activeLayer}`)
   lines.push(`working directory: ${payload.cwd}`)
-  lines.push(`layer: ${layerFacts(layer)}`)
+  lines.push(`organization: ${payload.organization?.status ?? 'unknown'}`)
+  lines.push(`inspected layer: ${layerFacts(layer)}`)
+  if (layer.clustering?.parts?.length > 0) {
+    lines.push(`clusters: ${layer.clustering.parts.map(part => `${part.id}=${part.label}`).join(', ')}`)
+  }
   lines.push(`visible: ${payload.stats.visibleFiles} files, ${fmtNumber(payload.stats.visibleLoc)} LoC, ${payload.stats.visibleFunctions} functions`)
   if (layer.focus) lines.push(`focus: ${layer.focus}`)
-  lines.push('Selectors are repo-relative paths. Directory/group selectors inherit to leaves. Function selectors are path#name@line.')
+  lines.push('Selectors are repo-relative paths. Directory/group selectors inherit to leaves. Function selectors are path#name@line. Leaf modules stay collapsed by default; expand a group to show its files, then expand a file in function granularity to show functions.')
   if (path !== undefined && path !== '') {
     const node = findNode(payload.tree, path)
     if (node === undefined) {
@@ -242,8 +338,10 @@ export function formatInspect(info) {
     } else {
       lines.push(`node: ${node.selector} (${node.kind}, ${fmtNumber(node.loc)} LoC)`)
       if (node.note) lines.push(`note: ${node.note}`)
+      if (node.isModuleLeaf) lines.push('this is a leaf module')
+      if (node.markKind) lines.push(`mark: ${node.markKind} (${node.markColor})`)
       if (node.children.length === 0) {
-        lines.push('No visible children (leaf or not expanded yet).')
+        lines.push('No visible children (leaf, collapsed, or not expanded yet).')
       } else {
         lines.push('children:')
         for (const child of node.children.slice(0, 60)) lines.push(nodeLine(child))
@@ -264,13 +362,23 @@ export function formatInspect(info) {
 export function formatUpdate(payload, target, active) {
   const layer = payload.layers?.[target]
   const facts = layer
-    ? `mapping area=${layer.mapping.area}, height=${layer.mapping.height}, color=${layer.mapping.color}; sort=${layer.sort} ${layer.sortDir}; granularity=${layer.granularity}; grouping=${layer.grouping.mode}; hidden=${layer.hidden}; notes=${layer.notes}; hideDocuments=${layer.filters?.hideDocuments === true}`
+    ? `mapping area=${layer.mapping.area}, height=${layer.mapping.height}, color=${layer.mapping.color}; sort=${layer.sort} ${layer.sortDir}; granularity=${layer.granularity}; grouping=${layer.grouping.mode} (${layer.grouping.groupCount} groups, ${layer.grouping.leafModules} leaf modules); hidden=${layer.hidden}; notes=${layer.notes}; importance=${layer.importance}; marks=${layer.marks}; hideDocuments=${layer.filters?.hideDocuments === true}; clusters=${layer.clustering?.enabled === true ? 'on' : 'off'}`
     : ''
+  const viewText = active
+    ? 'now displayed'
+    : `active view remains ${payload.activeLayer}`
   return [
-    `Vibe Map updated · ${target} layer${active ? ' (now active)' : ` (active layer remains ${payload.activeLayer})`}`,
+    `Vibe Map updated · ${target} layer (${viewText})`,
     facts,
     `visible: ${payload.stats.visibleFiles} files, ${fmtNumber(payload.stats.visibleLoc)} LoC, ${payload.stats.visibleFunctions} functions`,
   ].join('\n')
+}
+
+export function formatPalette(payload) {
+  const layer = payload.layers?.latest
+  const mode = layer?.palette?.mode ?? 'default'
+  const previous = layer?.palette?.hasPrevious === true ? 'a previous color scheme is available' : 'no previous color scheme is available'
+  return `Vibe Map palette toggled · latest layer now uses the ${mode === 'default' ? 'default module palette' : 'previous color scheme'}; ${previous}; active view ${payload.activeLayer}.`
 }
 
 export function createVibeMapTool(service, ctx) {
@@ -291,7 +399,11 @@ export function createVibeMapTool(service, ctx) {
       render: (_args, value) => [{ type: 'text', text: value.summary }],
     },
     presentCall: args => {
-      const action = isRecord(args) && args.action === 'inspect' ? 'Inspect Vibe Map' : 'Update Vibe Map'
+      const action = isRecord(args) && args.action === 'inspect'
+        ? 'Inspect Vibe Map'
+        : isRecord(args) && args.action === 'toggle-palette'
+          ? 'Toggle Vibe Map palette'
+          : 'Update Vibe Map'
       const actionKind = isRecord(args) && args.action === 'inspect' ? 'read' : 'edit'
       return {
         card: 'generic',
@@ -308,25 +420,27 @@ export function createVibeMapTool(service, ctx) {
         const cwd = await ctx.workingDirectory.ensure(exec.agent, exec.signal)
         await service.noteWorkingDirectory(sessionId, cwd)
       }
-      if (args.action !== 'inspect' && args.action !== 'update') throw new Error('action must be inspect or update')
+      if (!['inspect', 'update', 'toggle-palette'].includes(args.action)) {
+        throw new Error('action must be inspect, update, or toggle-palette')
+      }
       if (args.action === 'inspect' && args.path !== undefined && typeof args.path !== 'string') {
         throw new Error('path must be a string')
       }
       if (args.action === 'inspect') {
-        const info = await service.inspect(sessionId, { path: args.path })
+        const info = await service.inspect(sessionId, { path: args.path, layer: 'latest' })
         return { okay: true, summary: formatInspect(info) }
       }
-      if (!isRecord(args.patch)) throw new Error('update requires a patch object')
-      const target = args.layer === 'manual' ? 'manual' : 'auto'
-      if (args.layer !== undefined && args.layer !== 'auto' && args.layer !== 'manual') {
-        throw new Error('layer must be auto or manual')
+      if (args.action === 'toggle-palette') {
+        const payload = await service.togglePalette(sessionId, 'latest')
+        return { okay: true, summary: formatPalette(payload) }
       }
+      if (!isRecord(args.patch)) throw new Error('update requires a patch object')
       const payload = await service.apply(sessionId, {
-        layer: target,
+        layer: 'latest',
         patch: args.patch,
         activate: args.activate === true,
       })
-      return { okay: true, summary: formatUpdate(payload, target, args.activate === true) }
+      return { okay: true, summary: formatUpdate(payload, 'latest', args.activate === true) }
     },
   }
 }

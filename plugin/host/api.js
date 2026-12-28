@@ -53,11 +53,22 @@ export function registerApi(webServer, service, logger = console, options = {}) 
             activate: body.activate === true,
           }))
         }
-        if (method === 'POST' && path === '/sync') {
+        if (method === 'POST' && path === '/save') {
           const body = await readJson(request)
-          return send(response, 200, await service.sync(sessionIdOf(body.sessionId), {
-            from: body.from,
-            to: body.to,
+          return send(response, 200, await service.saveArchive(sessionIdOf(body.sessionId)))
+        }
+        if (method === 'POST' && path === '/restore') {
+          const body = await readJson(request)
+          return send(response, 200, await service.restoreArchive(sessionIdOf(body.sessionId)))
+        }
+        if (method === 'POST' && path === '/palette') {
+          const body = await readJson(request)
+          return send(response, 200, await service.togglePalette(sessionIdOf(body.sessionId), body.layer))
+        }
+        if (method === 'POST' && path === '/organize') {
+          const body = await readJson(request)
+          return send(response, 200, await service.organize(sessionIdOf(body.sessionId), {
+            force: body.force === true,
           }))
         }
         if (method === 'POST' && path === '/detach') {

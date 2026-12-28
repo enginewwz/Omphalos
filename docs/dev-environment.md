@@ -47,7 +47,7 @@ DSH_VIBEMAP_PORT=3090 scripts/dsh-vibemap.sh
 - 主实例继续运行不受影响；隔离实例的 session、workspace 和插件数据都在 `.dsh` 内。
 - `.dsh` 含凭据和 session 日志，已被 `.gitignore` 忽略，不要提交或拷给别人。
 
-启动后在会话头部点击“地图”，或从右侧栏引导页打开 **Vibe Map**。首次打开会为当前 session 启用地图。模型在后续 turn 中可通过 `vibe_map` 工具更新地图。
+启动后在会话头部点击“地图”，或从右侧栏引导页打开 **Vibe Map**。首次打开会为当前 session 启用地图，并调用当前会话模型把项目划分为模块；划分结果按仓库缓存在 `.dsh/vibe-map/repos/`。模型在后续 turn 中可通过 `vibe_map` 工具更新地图。模型不可用时地图回退到目录视图，可在界面重试。
 
 ## 更新 seed 会话
 

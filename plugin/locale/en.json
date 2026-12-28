@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Vibe Map",
-    "description": "A session-scoped 2.5D code map that follows the working directory and is updated by the conversation. It shows code metrics, file type, model annotations, block notes, generated scope descriptions, and an explicit layer that can be copied to or from the automatic layer.",
+    "description": "A session-scoped 2.5D code map that organizes the project into model-chosen modules, with importance-based height, git churn and relevance gradients, planned/changed edit highlights, a user-controlled archive, and an experimental cluster view.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -22,14 +22,39 @@ window.__ModuleLoader__.load({
         'error.retry': 'Retry',
         'error.attach': 'Could not attach the map',
         'error.session': 'This tab has no session.',
-        'layer.label': 'Layer',
-        'layer.auto': 'Auto',
-        'layer.manual': 'Manual',
-        'sync.autoToManual': 'Auto → Manual',
-        'sync.manualToAuto': 'Manual → Auto',
-        'sync.autoToManual.tooltip': 'One-time copy: overwrite Manual with Auto',
-        'sync.manualToAuto.tooltip': 'One-time copy: overwrite Auto with Manual',
-        'sync.done': 'Copied {from} → {to}',
+        'layer.label': 'View',
+        'layer.latest': 'Latest',
+        'layer.archive': 'Archive',
+        'save': 'Save Latest to archive',
+        'save.tooltip': 'Overwrite the archive with the Latest map',
+        'restore': 'Restore archive to Latest',
+        'restore.tooltip': 'Overwrite Latest with the saved archive',
+        'archive.none.tooltip': 'No archive yet. Save Latest to archive first.',
+        'archive.savedAt': 'Archive saved {time}',
+        'archive.readonly': 'Viewing the archive. It is read-only; restore it to Latest to edit.',
+        'archive.readonly.saved': 'Viewing the archive (saved {time}). It is read-only; restore it to Latest to edit.',
+        'save.done': 'Archive updated',
+        'restore.done': 'Latest restored from archive',
+        'save.confirm': 'Overwrite the archive with the current Latest map?',
+        'restore.confirm': 'Overwrite Latest with the archive? This cannot be undone.',
+        'save.readonly.tooltip': 'Switch to Latest to save it to the archive.',
+        'palette.default': 'Use default palette',
+        'palette.previous': 'Restore previous palette',
+        'palette.tooltip.default': 'Switch to the default module rainbow palette',
+        'palette.tooltip.previous': 'Switch back to the previous color scheme',
+        'palette.tooltip.none': 'No previous color scheme yet',
+        'palette.done': 'Palette switched',
+        'palette.label': 'Palette',
+        'palette.current.default': 'default',
+        'palette.current.custom': 'custom',
+        'cluster.toggle': 'Clusters',
+        'cluster.tooltip': 'Toggle the experimental cluster platforms',
+        'cluster.active': 'Cluster view',
+        'cluster.all': 'All clusters',
+        'cluster.focus': 'Show only this cluster',
+        'cluster.showAll': 'Show all clusters',
+        'cluster.unavailable': 'No cluster partition is available yet. Repartition modules to create one.',
+        'cluster.done': 'Cluster view updated',
         'refresh': 'Refresh',
         'refresh.tooltip': 'Rescan files and metrics',
         'detach': 'Detach',
@@ -43,6 +68,9 @@ window.__ModuleLoader__.load({
         'metric.bytes': 'bytes',
         'metric.score': 'score',
         'metric.functions': 'function count',
+        'metric.moduleSize': 'module size',
+        'metric.importance': 'importance',
+        'metric.hotness': 'recent churn',
         'metric.fileType': 'file type',
         'metric.module': 'module',
         'metric.name': 'name',
@@ -58,7 +86,7 @@ window.__ModuleLoader__.load({
         'stats.loc': '{count} LoC',
         'stats.functions': '{count} functions',
         'stats.hidden': '{count} hidden',
-        'canvas.aria': '2.5D code map. Click a block to inspect it. Click a folder to collapse or expand it.',
+        'canvas.aria': '2.5D code map. Click a block to inspect it. Click a folder or module to collapse or expand it.',
         'fit': 'Fit',
         'fit.tooltip': 'Reset zoom and pan',
         'drag.pan': 'Drag: move',
@@ -71,9 +99,16 @@ window.__ModuleLoader__.load({
         'emphasis.focus': 'Focus',
         'emphasis.related': 'Related',
         'emphasis.context': 'Context',
+        'legend.marks': 'Highlights',
+        'legend.more': '+{count} more',
+        'mark.planned': 'Planned change',
+        'mark.changed': 'Changed',
         'empty.noFiles': 'No files are visible in this layer. Restore hidden entries, turn off the document filter, or refresh the map.',
-        'detail.hint': 'Click a block to inspect it. Click a folder to collapse or expand it.',
+        'webgl.unavailable': 'WebGL is unavailable in this browser, so the 3D blocks cannot be drawn.',
+        'detail.hint': 'Click a block to inspect it. Click a folder or module to collapse or expand it.',
         'detail.functionHint': 'Switch granularity to Functions, then click a file to open its function cells.',
+        'detail.moduleHint': 'This module is collapsed. Expand it to show its files.',
+        'detail.clusterHint': 'Use the cluster selector to show all clusters or one at a time.',
         'detail.hide': 'Hide from map',
         'detail.expand': 'Expand',
         'detail.collapse': 'Collapse',
@@ -84,6 +119,8 @@ window.__ModuleLoader__.load({
         'detail.kind': 'Kind',
         'detail.emphasis': 'Emphasis',
         'detail.score': 'Score',
+        'detail.importance': 'Importance',
+        'detail.mark': 'Highlight',
         'detail.type': 'Type',
         'detail.folder': 'Folder',
         'describe.action': 'Generate description',
@@ -98,12 +135,20 @@ window.__ModuleLoader__.load({
         'kind.file': 'file',
         'kind.dir': 'folder',
         'kind.group': 'module',
+        'kind.cluster': 'cluster',
         'kind.function': 'function',
         'kind.root': 'workspace',
         'attach.title': 'Attach Vibe Map to this session',
         'attach.body': 'The map is built from the session working directory. While attached, the model can annotate what matters and keep the map in step with edits.',
         'attach.action': 'Attach',
         'attach.note': 'The model can use the map tool in subsequent turns.',
+        'organize.working': 'The model is partitioning the project into modules…',
+        'organize.working.detail': 'This happens once per repository. The directory view is shown if it fails.',
+        'organize.failed': 'Initial module partition failed; showing the directory view instead.',
+        'organize.retry': 'Retry partition',
+        'organize.repartition': 'Repartition modules',
+        'organize.repartition.tooltip': 'Ask the session model to partition the project again',
+        'organize.repartition.confirm': 'Ask the model to repartition the project and replace the current module grouping?',
         'error.dismiss': 'Dismiss',
       },
       zh: {
@@ -116,14 +161,39 @@ window.__ModuleLoader__.load({
         'error.retry': '重试',
         'error.attach': '无法启用地图',
         'error.session': '当前标签页没有会话。',
-        'layer.label': '图层',
-        'layer.auto': '自动',
-        'layer.manual': '手动',
-        'sync.autoToManual': '自动 → 手动',
-        'sync.manualToAuto': '手动 → 自动',
-        'sync.autoToManual.tooltip': '一次性拷贝：用自动层覆盖手动层',
-        'sync.manualToAuto.tooltip': '一次性拷贝：用手动层覆盖自动层',
-        'sync.done': '已复制：{from} → {to}',
+        'layer.label': '视图',
+        'layer.latest': '最新',
+        'layer.archive': '存档',
+        'save': '保存最新到存档',
+        'save.tooltip': '用最新内容覆盖存档',
+        'restore': '恢复存档到最新',
+        'restore.tooltip': '用存档内容覆盖最新',
+        'archive.none.tooltip': '还没有存档，请先把最新保存到存档',
+        'archive.savedAt': '存档保存于 {time}',
+        'archive.readonly': '正在查看存档。存档只读；恢复到最新后才能修改。',
+        'archive.readonly.saved': '正在查看存档（保存于 {time}）。存档只读；恢复到最新后才能修改。',
+        'save.done': '已保存到存档',
+        'restore.done': '已用存档覆盖最新',
+        'save.confirm': '用当前最新内容覆盖存档？',
+        'restore.confirm': '用存档覆盖最新？此操作不可撤销。',
+        'save.readonly.tooltip': '切到最新后才能保存到存档',
+        'palette.default': '使用默认配色',
+        'palette.previous': '恢复上次配色',
+        'palette.tooltip.default': '切换到默认的模块彩虹配色',
+        'palette.tooltip.previous': '切换回上一次的配色方案',
+        'palette.tooltip.none': '还没有可恢复的上次配色',
+        'palette.done': '配色已切换',
+        'palette.label': '配色',
+        'palette.current.default': '默认',
+        'palette.current.custom': '自定义',
+        'cluster.toggle': '聚类',
+        'cluster.tooltip': '切换实验性的聚类平台视图',
+        'cluster.active': '聚类视图',
+        'cluster.all': '全部聚类',
+        'cluster.focus': '只看此聚类',
+        'cluster.showAll': '显示全部聚类',
+        'cluster.unavailable': '还没有聚类划分；重新划分模块后会生成。',
+        'cluster.done': '聚类视图已更新',
         'refresh': '刷新',
         'refresh.tooltip': '重新扫描文件和指标',
         'detach': '脱离',
@@ -137,6 +207,9 @@ window.__ModuleLoader__.load({
         'metric.bytes': '字节',
         'metric.score': '相关度',
         'metric.functions': '函数数量',
+        'metric.moduleSize': '模块规模',
+        'metric.importance': '重要性',
+        'metric.hotness': '近期热度',
         'metric.fileType': '文件类型',
         'metric.module': '模块',
         'metric.name': '名称',
@@ -152,7 +225,7 @@ window.__ModuleLoader__.load({
         'stats.loc': '{count} 行',
         'stats.functions': '{count} 个函数',
         'stats.hidden': '{count} 个隐藏项',
-        'canvas.aria': '2.5D 代码地图。点击块可查看，点击目录可折叠或展开。',
+        'canvas.aria': '2.5D 代码地图。点击块可查看，点击目录或模块可折叠或展开。',
         'fit': '适配',
         'fit.tooltip': '重置缩放和平移',
         'drag.pan': '拖动：移动',
@@ -165,9 +238,16 @@ window.__ModuleLoader__.load({
         'emphasis.focus': '重点',
         'emphasis.related': '相关',
         'emphasis.context': '背景',
+        'legend.marks': '高亮',
+        'legend.more': '还有 {count} 项',
+        'mark.planned': '计划修改',
+        'mark.changed': '已修改',
         'empty.noFiles': '当前图层没有可见文件。请恢复隐藏项、关闭文档过滤或刷新地图。',
-        'detail.hint': '点击块查看；点击目录折叠或展开。',
+        'webgl.unavailable': '当前浏览器不支持 WebGL，无法绘制立体块。',
+        'detail.hint': '点击块查看；点击目录或模块折叠或展开。',
         'detail.functionHint': '将粒度切到“函数”，再点击文件展开函数块。',
+        'detail.moduleHint': '模块当前已折叠；展开后显示其中的文件。',
+        'detail.clusterHint': '使用聚类选择器查看全部聚类，或一次只看一个聚类。',
         'detail.hide': '从地图隐藏',
         'detail.expand': '展开',
         'detail.collapse': '折叠',
@@ -178,8 +258,10 @@ window.__ModuleLoader__.load({
         'detail.kind': '类型',
         'detail.emphasis': '标注',
         'detail.score': '相关度',
+        'detail.importance': '重要性',
+        'detail.mark': '高亮',
         'detail.type': '文件类型',
-        'detail.folder': '文件夹',
+        'detail.folder': '目录',
         'describe.action': '生成描述',
         'describe.regenerate': '重新生成描述',
         'describe.working': '生成中…',
@@ -192,12 +274,20 @@ window.__ModuleLoader__.load({
         'kind.file': '文件',
         'kind.dir': '目录',
         'kind.group': '模块',
+        'kind.cluster': '聚类',
         'kind.function': '函数',
         'kind.root': '工作区',
         'attach.title': '为当前会话启用 Vibe Map',
         'attach.body': '地图按会话工作目录构建。启用后，模型可以在后续对话中标注相关模块，并随代码改动更新视图。',
         'attach.action': '启用',
-        'attach.note': '启用后，模型可在之后的 turn 中使用地图工具。',
+        'attach.note': '启用后，模型可在之后的对话中使用地图工具。',
+        'organize.working': '模型正在把项目划分为模块…',
+        'organize.working.detail': '每个仓库只自动划分一次。失败时会回退为目录视图。',
+        'organize.failed': '初始模块划分失败，已回退为目录视图。',
+        'organize.retry': '重试划分',
+        'organize.repartition': '重新划分模块',
+        'organize.repartition.tooltip': '让当前会话模型重新划分项目',
+        'organize.repartition.confirm': '让模型重新划分项目并替换当前模块分组？',
         'error.dismiss': '关闭',
       },
     }
@@ -271,6 +361,7 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-primary);
   box-shadow: var(--dsw-elevation-stroke, 0 0 0 0.5px var(--dsw-alias-border-l3));
 }
+.vibemap-segment-button[aria-disabled="true"] { cursor: default; opacity: 0.45; }
 .vibemap-btn {
   appearance: none;
   background: transparent;
@@ -287,6 +378,7 @@ window.__ModuleLoader__.load({
 .vibemap-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
 .vibemap-btn:focus-visible, .vibemap-segment-button:focus-visible, .vibemap-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .vibemap-btn:disabled { cursor: default; opacity: 0.45; }
+.vibemap-btn[aria-disabled="true"] { cursor: default; opacity: 0.45; }
 .vibemap-btn-quiet { border-color: transparent; }
 .vibemap-spacer { flex: 1 1 auto; min-width: 0; }
 .vibemap-summary { color: var(--dsw-alias-label-tertiary); display: flex; flex-wrap: wrap; font-size: 11px; gap: 3px 8px; min-width: 0; }
@@ -328,6 +420,7 @@ window.__ModuleLoader__.load({
   gap: 5px;
   left: 10px;
   max-width: calc(100% - 174px);
+  overflow-wrap: anywhere;
   padding: 6px 8px;
   pointer-events: none;
   position: absolute;
@@ -336,6 +429,8 @@ window.__ModuleLoader__.load({
 .vibemap-legend-row { align-items: center; display: flex; flex-wrap: wrap; gap: 4px 9px; }
 .vibemap-legend-label { color: var(--dsw-alias-label-tertiary); }
 .vibemap-swatch { border-radius: 2px; display: inline-block; height: 8px; margin-right: 3px; vertical-align: -1px; width: 8px; }
+.vibemap-mark-line { border-top: 2px solid currentColor; display: inline-block; height: 0; margin-right: 3px; vertical-align: middle; width: 12px; }
+.vibemap-mark-line-planned { border-top-style: dashed; }
 .vibemap-gradient { border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 3px; height: 6px; width: 84px; }
 .vibemap-view-actions { background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-sm); bottom: 10px; display: flex; gap: 2px; padding: 2px; position: absolute; right: 10px; z-index: 2; }
 .vibemap-tooltip {
@@ -364,6 +459,18 @@ window.__ModuleLoader__.load({
   position: absolute;
   text-align: center;
   z-index: 1;
+}
+.vibemap-canvas-note {
+  align-items: center;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: absolute;
+  text-align: center;
+  z-index: 3;
 }
 .vibemap-footer {
   border-top: 0.5px solid var(--dsw-alias-border-l3);
@@ -399,9 +506,37 @@ window.__ModuleLoader__.load({
   padding: 2px 7px;
 }
 .vibemap-chip:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.vibemap-message { border-bottom: 0.5px solid var(--dsw-alias-border-l3); font-size: 11px; padding: 5px 10px; }
+.vibemap-message { border-bottom: 0.5px solid var(--dsw-alias-border-l3); font-size: 11px; overflow-wrap: anywhere; padding: 5px 10px; }
+.vibemap-message-row { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
 .vibemap-message-error { color: var(--dsw-alias-state-error-primary); }
 .vibemap-message-notice { color: var(--dsw-alias-label-secondary); }
+.vibemap-organize {
+  align-items: center;
+  background: var(--dsw-alias-bg-base);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: absolute;
+  text-align: center;
+  z-index: 2;
+}
+.vibemap-organize-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
+.vibemap-organize-detail { color: var(--dsw-alias-label-tertiary); max-width: 280px; }
+.vibemap-organize-spinner {
+  animation: vibemap-spin 0.9s linear infinite;
+  border: 2px solid var(--dsw-alias-border-l3);
+  border-radius: 50%;
+  border-top-color: var(--dsw-alias-brand-primary);
+  height: 18px;
+  width: 18px;
+}
+@keyframes vibemap-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .vibemap-organize-spinner { animation: none; }
+}
 .vibemap-state {
   align-items: center;
   color: var(--dsw-alias-label-tertiary);
@@ -625,6 +760,7 @@ window.__ModuleLoader__.load({
     const MAX_ZOOM = 16
     const TOP_ELEVATION = Math.PI / 2 - 0.001
     const MAX_AREA_RATIO = 24
+    const CLUSTER_PLATFORM_GAP = 0.03
     const MIN_HEIGHT_NORM = 0.1
     const ZERO_LEAF_HEIGHT_NORM = Math.min(MIN_HEIGHT_NORM / 2, 0.06)
     const MIN_LABEL_FONT = 8
@@ -739,8 +875,20 @@ window.__ModuleLoader__.load({
           }
           const weights = visualWeights(children)
           const childRects = squarify(children, weights, inner)
+          const clusterGap = level === 0 && children.some(child => child.kind === 'cluster')
+            ? Math.min(inner.w, inner.h) * CLUSTER_PLATFORM_GAP
+            : 0
           for (const [index, child] of children.entries()) {
-            entry.children.push(layoutNode(child, childRects[index] ?? inner, level + 1, entry))
+            const rect = childRects[index] ?? inner
+            const separated = clusterGap > 0
+              ? {
+                  x: rect.x + clusterGap,
+                  y: rect.y + clusterGap,
+                  w: Math.max(0, rect.w - clusterGap * 2),
+                  h: Math.max(0, rect.h - clusterGap * 2),
+                }
+              : rect
+            entry.children.push(layoutNode(child, separated, level + 1, entry))
           }
         } else if (node.kind !== 'root') {
           leaves.push(entry)
@@ -844,11 +992,14 @@ window.__ModuleLoader__.load({
       if (!legend) return null
       const items = []
       if (legend.kind === 'metric') {
+        const stops = Array.isArray(legend.stops) && legend.stops.length > 0
+          ? legend.stops
+          : [legend.low, legend.high]
         items.push(h('div', { className: 'vibemap-legend-row', key: 'metric' },
           h('span', { className: 'vibemap-legend-label' }, `${t('mapping.color')}: ${t('metric.' + legend.metric)}`),
           h('span', {
             className: 'vibemap-gradient',
-            style: { background: `linear-gradient(90deg, ${legend.low}, ${legend.high})` },
+            style: { background: `linear-gradient(90deg, ${stops.join(', ')})` },
           }),
           h('span', null, `${formatCount(legend.min)}–${formatCount(legend.max)}`),
         ))
@@ -857,8 +1008,11 @@ window.__ModuleLoader__.load({
           h('span', { className: 'vibemap-legend-label' }, t('mapping.color')),
           ...(legend.entries ?? []).map(entry => h('span', { key: entry.key },
             h('span', { className: 'vibemap-swatch', style: { background: entry.color } }),
-            entry.label,
+            entry.key === 'other' ? t('group.other') : entry.label,
           )),
+          legend.total > (legend.entries?.length ?? 0)
+            && h('span', { key: 'more', className: 'vibemap-legend-label' },
+              t('legend.more', { count: legend.total - (legend.entries?.length ?? 0) })),
         ))
       }
       if (layer?.emphasis && Object.keys(layer.emphasis).length > 0) {
@@ -866,6 +1020,34 @@ window.__ModuleLoader__.load({
           h('span', { className: 'vibemap-legend-label' }, t('legend.emphasis')),
           h('span', null, h('span', { className: 'vibemap-swatch', style: { background: EMPHASIS_COLORS.focus } }), t('emphasis.focus')),
           h('span', null, h('span', { className: 'vibemap-swatch', style: { background: EMPHASIS_COLORS.related } }), t('emphasis.related')),
+        ))
+      }
+      const markKinds = new Set(Object.values(layer?.marks ?? {}))
+      const plannedColor = layer?.settings?.plannedColor ?? '#f59e0b'
+      const changedColor = layer?.settings?.changedColor ?? '#22c55e'
+      if (markKinds.size > 0) {
+        const markItems = []
+        if (markKinds.has('planned')) {
+          markItems.push(h('span', { key: 'planned' },
+            h('span', {
+              className: 'vibemap-mark-line vibemap-mark-line-planned',
+              style: { color: plannedColor },
+            }),
+            t('mark.planned'),
+          ))
+        }
+        if (markKinds.has('changed')) {
+          markItems.push(h('span', { key: 'changed' },
+            h('span', {
+              className: 'vibemap-mark-line',
+              style: { color: changedColor },
+            }),
+            t('mark.changed'),
+          ))
+        }
+        items.push(h('div', { className: 'vibemap-legend-row', key: 'marks' },
+          h('span', { className: 'vibemap-legend-label' }, t('legend.marks')),
+          ...markItems,
         ))
       }
       return h('div', { className: 'vibemap-legend', 'aria-hidden': false }, items)
@@ -902,6 +1084,7 @@ window.__ModuleLoader__.load({
       const [pointer, setPointer] = useState({ x: 0, y: 0 })
       const [themeVersion, setThemeVersion] = useState(0)
       const [dragMode, setDragMode] = useState('pan')
+      const [glUnavailable, setGlUnavailable] = useState(false)
       const [topView, setTopView] = useState(false)
       const topViewRef = useRef(false)
       const previousElevationRef = useRef(DEFAULT_ELEVATION)
@@ -963,6 +1146,7 @@ window.__ModuleLoader__.load({
         // Blending produces premultiplied RGB; let the browser composite it as such.
         const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true })
         if (!gl) {
+          setGlUnavailable(true)
           glStateRef.current = { gl: null }
           return undefined
         }
@@ -1293,6 +1477,20 @@ window.__ModuleLoader__.load({
           }
         }
 
+        const paintMark = (node, polygon) => {
+          if (!polygon || !node.markColor) return
+          context.save()
+          polygonPath(context, polygon)
+          context.fillStyle = rgba(node.markColor, 0.22)
+          context.fill()
+          context.strokeStyle = rgba(node.markColor, 0.95)
+          context.lineWidth = 2.2
+          context.lineJoin = 'round'
+          if (node.markKind === 'planned') context.setLineDash([6, 4])
+          context.stroke()
+          context.restore()
+        }
+
         const drawFloor = entry => {
           if (entry.node.kind === 'root') return
           const floorZ = Math.min(0.02, Math.max(0.0005, entry.level * FLOOR_ELEVATION_WORLD))
@@ -1313,7 +1511,9 @@ window.__ModuleLoader__.load({
           remember(entry, 'floor', polygon, polygon, entryBaseDepth(entry))
           // Parent containers do not draw their white pill over children.
           // Only grouping containers keep a structural label while expanded.
-          if (entry.node.kind === 'group') paintLabel({ node: entry.node, polygon, container: true })
+          if (entry.node.kind === 'group' || entry.node.kind === 'cluster') {
+            paintLabel({ node: entry.node, polygon, container: true })
+          }
           paintHighlight(entry.node, polygon)
         }
 
@@ -1393,8 +1593,10 @@ window.__ModuleLoader__.load({
           .sort((left, right) => left.depth - right.depth)
           .forEach(face => {
             if (face.top) {
+              const occluded = labelOccluded(face.node, face.polygon)
+              if (!occluded) paintMark(face.node, face.polygon)
               paintLabel({ node: face.node, polygon: face.polygon, container: false })
-              if (!labelOccluded(face.node, face.polygon)) paintHighlight(face.node, face.polygon)
+              if (!occluded) paintHighlight(face.node, face.polygon)
             }
           })
         renderGeometry(floorFaces, leafFaces)
@@ -1587,6 +1789,8 @@ window.__ModuleLoader__.load({
         else if (node.fileType) meta.push(t('detail.type') + ' ' + node.fileType)
         if (node.emphasis) meta.push(t('detail.emphasis') + ' ' + t(`emphasis.${node.emphasis}`))
         if (node.score > 0) meta.push(t('detail.score') + ' ' + node.score.toFixed(2))
+        if (node.importance > 0) meta.push(t('detail.importance') + ' ' + Number(node.importance).toFixed(2))
+        if (node.markKind) meta.push(t('detail.mark') + ' ' + t(`mark.${node.markKind}`))
         lines.push(meta.join(' · '))
         const left = pointer.x > size.w - 190 ? Math.max(8, pointer.x - 230) : pointer.x + 12
         const top = Math.min(pointer.y + 12, Math.max(8, size.h - 78))
@@ -1613,6 +1817,7 @@ window.__ModuleLoader__.load({
           onPointerLeave,
         }),
         tooltip,
+        glUnavailable && h('div', { className: 'vibemap-canvas-note', role: 'status' }, t('webgl.unavailable')),
         h(Legend, { payload, t }),
         h('div', { className: 'vibemap-view-actions' },
           h('button', {
@@ -1731,7 +1936,8 @@ window.__ModuleLoader__.load({
         if (findNode(data.tree, selected) === undefined) setSelected(null)
       }, [data, selected])
 
-      const activeLayer = data?.activeLayer ?? 'auto'
+      const activeLayer = data?.activeLayer ?? 'latest'
+      const readOnlyArchive = activeLayer === 'archive'
       const node = selected ? findNode(data?.tree, selected) : undefined
 
       async function runAction(task, options = {}) {
@@ -1755,6 +1961,11 @@ window.__ModuleLoader__.load({
       }
 
       function applyPatch(patch, options = {}) {
+        if (!data) return
+        if (readOnlyArchive) {
+          setNotice(t('archive.readonly'))
+          return
+        }
         return runAction(() => api('/apply', {
           method: 'POST',
           body: JSON.stringify({ sessionId, layer: activeLayer, patch, activate: options.activate === true }),
@@ -1763,6 +1974,10 @@ window.__ModuleLoader__.load({
 
       function switchLayer(target) {
         if (!data || target === data.activeLayer) return
+        if (target === 'archive' && data.hasArchive !== true) {
+          setNotice(t('archive.none.tooltip'))
+          return
+        }
         setSelected(null)
         return runAction(() => api('/apply', {
           method: 'POST',
@@ -1770,16 +1985,90 @@ window.__ModuleLoader__.load({
         }))
       }
 
-      function syncLayers(from, to) {
-        if (!data) return
+      function saveToArchive() {
+        if (!data || readOnlyArchive) return
+        if (data.hasArchive === true && typeof window !== 'undefined'
+          && typeof window.confirm === 'function' && !window.confirm(t('save.confirm'))) {
+          return
+        }
         return runAction(async () => {
-          const next = await api('/sync', {
+          const next = await api('/save', {
             method: 'POST',
-            body: JSON.stringify({ sessionId, from, to }),
+            body: JSON.stringify({ sessionId }),
           })
-          setNotice(t('sync.done', { from: t(`layer.${from}`), to: t(`layer.${to}`) }))
+          setNotice(t('save.done'))
           return next
         })
+      }
+
+      function restoreFromArchive() {
+        if (!data) return
+        if (data.hasArchive !== true) {
+          setNotice(t('archive.none.tooltip'))
+          return
+        }
+        if (typeof window !== 'undefined'
+          && typeof window.confirm === 'function' && !window.confirm(t('restore.confirm'))) {
+          return
+        }
+        setSelected(null)
+        return runAction(async () => {
+          const next = await api('/restore', {
+            method: 'POST',
+            body: JSON.stringify({ sessionId }),
+          })
+          setNotice(t('restore.done'))
+          return next
+        }, { clearSelection: true })
+      }
+
+      function togglePalette() {
+        if (!data || readOnlyArchive) return
+        const palette = data.layer?.palette ?? { mode: 'default', previous: null }
+        if (palette.mode === 'default' && !palette.previous) {
+          setNotice(t('palette.tooltip.none'))
+          return
+        }
+        return runAction(async () => {
+          const next = await api('/palette', {
+            method: 'POST',
+            body: JSON.stringify({ sessionId, layer: data.activeLayer }),
+          })
+          setNotice(t('palette.done'))
+          return next
+        })
+      }
+
+      function toggleClustering() {
+        if (!data) return
+        const parts = data.layer?.clustering?.parts ?? []
+        if (parts.length === 0) return
+        return applyPatch({ clustering: { enabled: data.layer.clustering?.enabled !== true } })
+      }
+
+      function setClusterActive(value) {
+        if (!data) return
+        return applyPatch({ clustering: { active: value === '' ? null : value } })
+      }
+
+      function organizeMap() {
+        if (!data || readOnlyArchive) return
+        return runAction(() => api('/organize', {
+          method: 'POST',
+          body: JSON.stringify({ sessionId }),
+        }))
+      }
+
+      function repartitionModules() {
+        if (!data || readOnlyArchive) return
+        if (data.layer.grouping.mode === 'groups' && typeof window !== 'undefined'
+          && typeof window.confirm === 'function' && !window.confirm(t('organize.repartition.confirm'))) {
+          return
+        }
+        return runAction(() => api('/organize', {
+          method: 'POST',
+          body: JSON.stringify({ sessionId, force: true }),
+        }))
       }
 
       function refreshMap() {
@@ -1806,7 +2095,7 @@ window.__ModuleLoader__.load({
 
       function toggleNode(target) {
         setSelected(target.selector)
-        if (!data || busyRef.current) return
+        if (!data || busyRef.current || readOnlyArchive) return
         const layer = data.layer
         let patch
         if (target.kind === 'dir' || target.kind === 'group') {
@@ -1845,7 +2134,7 @@ window.__ModuleLoader__.load({
       }
 
       async function generateDescription() {
-        if (!node || busyRef.current) return
+        if (!node || busyRef.current || readOnlyArchive) return
         setDescribing(true)
         try {
           await runAction(async () => {
@@ -1875,6 +2164,41 @@ window.__ModuleLoader__.load({
           className: `vibemap-message ${error ? 'vibemap-message-error' : 'vibemap-message-notice'}`,
           role: error ? 'alert' : 'status',
         }, error || notice)
+      }
+
+      function renderOrganizationFailure() {
+        if (activeLayer !== 'latest' || data?.organization?.status !== 'failed') return null
+        return h('div', {
+          className: 'vibemap-message vibemap-message-error',
+          role: 'alert',
+        },
+          h('div', { className: 'vibemap-message-row' },
+            h('span', null, t('organize.failed')),
+            h('button', {
+              type: 'button',
+              className: 'vibemap-btn',
+              disabled: busy,
+              onClick: organizeMap,
+            }, t('organize.retry')),
+          ),
+          data.organization.error && h('div', { className: 'vibemap-hint' }, String(data.organization.error)),
+        )
+      }
+
+      function renderArchiveNotice() {
+        if (activeLayer !== 'archive') return null
+        let time = ''
+        if (Number.isFinite(data?.archiveUpdatedAt)) {
+          try {
+            time = new Date(data.archiveUpdatedAt).toLocaleString()
+          } catch {
+            time = ''
+          }
+        }
+        return h('div', {
+          className: 'vibemap-message vibemap-message-notice',
+          role: 'status',
+        }, t(time === '' ? 'archive.readonly' : 'archive.readonly.saved', { time }))
       }
 
       if (!sessionId) {
@@ -1931,6 +2255,29 @@ window.__ModuleLoader__.load({
       const otherLabel = t('group.other')
       const hiddenItems = data.hiddenItems ?? []
       const sortArrow = layer.sortDir === 'asc' ? '↑' : '↓'
+      let archiveTime = ''
+      if (data.hasArchive === true && Number.isFinite(data.archiveUpdatedAt)) {
+        try {
+          archiveTime = new Date(data.archiveUpdatedAt).toLocaleString()
+        } catch {
+          archiveTime = ''
+        }
+      }
+      const palette = layer.palette ?? { mode: 'default', previous: null }
+      const paletteDefault = palette.mode === 'default'
+      const paletteDisabled = paletteDefault && !palette.previous
+      const paletteLabelKey = paletteDefault && palette.previous ? 'palette.previous' : 'palette.default'
+      const paletteTooltipKey = paletteDisabled
+        ? 'palette.tooltip.none'
+        : paletteDefault
+          ? 'palette.tooltip.previous'
+          : 'palette.tooltip.default'
+      const clustering = layer.clustering ?? { enabled: false, active: null, parts: [] }
+      const clusterParts = clustering.parts ?? []
+      const clusteringEnabled = clustering.enabled === true && clusterParts.length > 0
+      const clusteringAvailable = clusterParts.length > 0
+      const organizationWorking = data.organization?.status === 'working'
+      const showOrganizeOverlay = data.activeLayer === 'latest' && organizationWorking
       const selectedMeta = selectedNode
         ? [
             kindLabel(selectedNode.kind, t),
@@ -1942,9 +2289,12 @@ window.__ModuleLoader__.load({
                 : null,
             selectedNode.emphasis ? `${t('detail.emphasis')} ${t(`emphasis.${selectedNode.emphasis}`)}` : null,
             selectedNode.score > 0 ? `${t('detail.score')} ${Number(selectedNode.score).toFixed(2)}` : null,
+            selectedNode.importance > 0 ? `${t('detail.importance')} ${Number(selectedNode.importance).toFixed(2)}` : null,
+            selectedNode.markKind ? `${t('detail.mark')} ${t(`mark.${selectedNode.markKind}`)}` : null,
           ].filter(Boolean)
         : []
       const isFolder = selectedNode && (selectedNode.kind === 'dir' || selectedNode.kind === 'group')
+      const isCluster = selectedNode && selectedNode.kind === 'cluster'
       const isFileTree = selectedNode && selectedNode.kind === 'file'
       const showFileToggle = isFileTree && layer.granularity === 'function'
       const folderCollapsed = isFolder ? layer.collapsed.includes(selectedNode.selector) : false
@@ -1954,29 +2304,36 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'vibemap-page' },
         h('div', { className: 'vibemap-bar' },
           h('div', { className: 'vibemap-segment', role: 'group', 'aria-label': t('layer.label') },
-            ['auto', 'manual'].map(name => h('button', {
+            ['latest', 'archive'].map(name => h('button', {
               key: name,
               type: 'button',
               className: 'vibemap-segment-button',
               'aria-pressed': activeLayer === name,
               disabled: busy,
+              'aria-disabled': name === 'archive' && data.hasArchive !== true ? 'true' : undefined,
+              title: name === 'archive'
+                ? (data.hasArchive !== true
+                  ? t('archive.none.tooltip')
+                  : archiveTime === '' ? undefined : t('archive.savedAt', { time: archiveTime }))
+                : undefined,
               onClick: () => switchLayer(name),
             }, t(`layer.${name}`))),
           ),
           h('button', {
             type: 'button',
             className: 'vibemap-btn',
-            disabled: busy,
-            title: t('sync.autoToManual.tooltip'),
-            onClick: () => syncLayers('auto', 'manual'),
-          }, t('sync.autoToManual')),
+            disabled: busy || organizationWorking || readOnlyArchive,
+            title: t(readOnlyArchive ? 'save.readonly.tooltip' : 'save.tooltip'),
+            onClick: saveToArchive,
+          }, t('save')),
           h('button', {
             type: 'button',
             className: 'vibemap-btn',
-            disabled: busy,
-            title: t('sync.manualToAuto.tooltip'),
-            onClick: () => syncLayers('manual', 'auto'),
-          }, t('sync.manualToAuto')),
+            disabled: busy || organizationWorking,
+            'aria-disabled': data.hasArchive !== true ? 'true' : undefined,
+            title: t(data.hasArchive === true ? 'restore.tooltip' : 'archive.none.tooltip'),
+            onClick: restoreFromArchive,
+          }, t('restore')),
           h('span', { className: 'vibemap-spacer' }),
           h('button', {
             type: 'button',
@@ -2000,23 +2357,63 @@ window.__ModuleLoader__.load({
             h('span', null, h('strong', null, t('mapping.color')), ' ', t(`metric.${layer.mapping.color}`)),
             h('span', null, h('strong', null, t('mapping.sort')), ' ', t(`metric.${layer.sort}`), sortArrow),
             h('span', null, h('strong', null, t('mapping.grouping')), ' ', t(`grouping.${layer.grouping.mode}`)),
+            h('span', null, h('strong', null, t('palette.label')), ' ', t(paletteDefault ? 'palette.current.default' : 'palette.current.custom')),
             h('span', null, headerStats(data, t)),
           ),
           h('button', {
             type: 'button',
             className: 'vibemap-btn',
-            disabled: busy,
-            title: t('documents.tooltip'),
+            disabled: busy || organizationWorking || readOnlyArchive,
+            title: t(readOnlyArchive ? 'archive.readonly' : 'documents.tooltip'),
             'aria-pressed': hideDocuments,
             onClick: toggleDocuments,
           }, t(hideDocuments ? 'documents.show' : 'documents.hide')),
+          h('button', {
+            type: 'button',
+            className: 'vibemap-btn',
+            disabled: busy || organizationWorking || readOnlyArchive,
+            'aria-disabled': paletteDisabled ? 'true' : undefined,
+            title: t(readOnlyArchive ? 'archive.readonly' : paletteTooltipKey),
+            onClick: togglePalette,
+          }, t(paletteLabelKey)),
+          !readOnlyArchive
+            && data.organization?.status !== 'failed' && data.organization?.status !== 'working'
+            && h('button', {
+              type: 'button',
+              className: 'vibemap-btn',
+              disabled: busy,
+              title: t('organize.repartition.tooltip'),
+              onClick: repartitionModules,
+            }, t('organize.repartition')),
+          h('button', {
+            type: 'button',
+            className: 'vibemap-btn',
+            disabled: busy || organizationWorking || readOnlyArchive || !clusteringAvailable,
+            title: t(!clusteringAvailable
+              ? 'cluster.unavailable'
+              : readOnlyArchive ? 'archive.readonly' : 'cluster.tooltip'),
+            'aria-pressed': clusteringEnabled,
+            onClick: toggleClustering,
+          }, t('cluster.toggle')),
+          clusteringEnabled && h('label', { className: 'vibemap-field' },
+            h('span', null, t('cluster.active')),
+            h('select', {
+              className: 'vibemap-select',
+              value: clustering.active ?? '',
+              disabled: busy || organizationWorking || readOnlyArchive,
+              onChange: event => setClusterActive(event.target.value),
+            },
+              h('option', { value: '' }, t('cluster.all')),
+              ...clusterParts.map(part => h('option', { key: part.id, value: part.id }, part.label)),
+            ),
+          ),
           h('span', { className: 'vibemap-spacer' }),
           h('label', { className: 'vibemap-field' },
             h('span', null, t('granularity.label')),
             h('select', {
               className: 'vibemap-select',
               value: layer.granularity,
-              disabled: busy,
+              disabled: busy || organizationWorking || readOnlyArchive,
               onChange: event => changeGranularity(event.target.value),
             },
               h('option', { value: 'file' }, t('granularity.file')),
@@ -2024,17 +2421,25 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
+        renderArchiveNotice(),
+        renderOrganizationFailure(),
         renderMessage(),
         h('div', { className: 'vibemap-canvas-wrap' },
-          h(MapCanvas, {
-            key: sessionId,
-            payload: data,
-            selected,
-            t,
-            otherLabel,
-            onActivate: toggleNode,
-          }),
-          !hasChildren && h('div', { className: 'vibemap-empty' }, t('empty.noFiles')),
+          showOrganizeOverlay
+            ? h('div', { className: 'vibemap-organize', role: 'status' },
+              h('div', { className: 'vibemap-organize-spinner', 'aria-hidden': true }),
+              h('div', { className: 'vibemap-organize-title' }, t('organize.working')),
+              h('div', { className: 'vibemap-organize-detail' }, t('organize.working.detail')),
+            )
+            : h(MapCanvas, {
+              key: sessionId,
+              payload: data,
+              selected,
+              t,
+              otherLabel,
+              onActivate: toggleNode,
+            }),
+          !hasChildren && !showOrganizeOverlay && h('div', { className: 'vibemap-empty' }, t('empty.noFiles')),
         ),
         h('div', { className: 'vibemap-footer' },
           selectedNode
@@ -2048,22 +2453,32 @@ window.__ModuleLoader__.load({
                   (isFolder || showFileToggle) && h('button', {
                     type: 'button',
                     className: 'vibemap-btn',
-                    disabled: busy,
+                    disabled: busy || organizationWorking || readOnlyArchive,
                     onClick: toggleSelected,
                   }, isFolder
                     ? t(folderCollapsed ? 'detail.expand' : 'detail.collapse')
                     : t(functionsOpen ? 'detail.hideFunctions' : 'detail.showFunctions')),
-                  h('button', {
+                  isCluster && h('button', {
                     type: 'button',
                     className: 'vibemap-btn',
-                    disabled: busy,
+                    disabled: busy || organizationWorking || readOnlyArchive,
+                    onClick: () => applyPatch({
+                      clustering: {
+                        active: clustering.active === selectedNode.clusterId ? null : selectedNode.clusterId,
+                      },
+                    }),
+                  }, t(clustering.active === selectedNode.clusterId ? 'cluster.showAll' : 'cluster.focus')),
+                  !isCluster && h('button', {
+                    type: 'button',
+                    className: 'vibemap-btn',
+                    disabled: busy || organizationWorking || readOnlyArchive,
                     title: t('describe.tooltip'),
                     onClick: generateDescription,
                   }, describing ? t('describe.working') : selectedNode.note ? t('describe.regenerate') : t('describe.action')),
-                  h('button', {
+                  !isCluster && h('button', {
                     type: 'button',
                     className: 'vibemap-btn',
-                    disabled: busy,
+                    disabled: busy || organizationWorking || readOnlyArchive,
                     onClick: () => hideNode(selectedNode),
                   }, t('detail.hide')),
                 ),
@@ -2076,6 +2491,9 @@ window.__ModuleLoader__.load({
               selectedNode.kind === 'file' && layer.granularity === 'file' && h('div', { className: 'vibemap-hint' }, t('detail.functionHint')),
               selectedNode.kind === 'file' && functionsOpen && selectedNode.children.length === 0
                 && h('div', { className: 'vibemap-hint' }, t('detail.noFunctions')),
+              selectedNode.kind === 'group' && selectedNode.isModuleLeaf && folderCollapsed
+                && h('div', { className: 'vibemap-hint' }, t('detail.moduleHint')),
+              isCluster && h('div', { className: 'vibemap-hint' }, t('detail.clusterHint')),
             )
             : h('div', { className: 'vibemap-hint' }, t('detail.hint')),
           hiddenItems.length > 0 && h(React.Fragment, null,
@@ -2085,7 +2503,7 @@ window.__ModuleLoader__.load({
                 key: item.selector,
                 type: 'button',
                 className: 'vibemap-chip',
-                disabled: busy,
+                disabled: busy || organizationWorking || readOnlyArchive,
                 title: `${t('hidden.show')}: ${item.selector}`,
                 onClick: () => restoreHidden(item.selector),
               }, item.label || item.selector)),

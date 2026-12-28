@@ -5,45 +5,74 @@ Vibe Map is a session-scoped 2.5D code map for DeepSeek Harness. It adds a map v
 ## Use
 
 1. Open the **Map** action in the conversation header, or pick **Vibe Map** from the right sidebar guide.
-2. The first opening attaches the map to the current session and scans the working directory.
-3. The model can use the `vibe_map` tool while the map is attached. Opening a map also makes the tool available in the next model step.
+2. The first opening attaches the map to the current session, scans the working directory, and asks the current session model to partition the project into modules. The result is cached per repository. If the model is unavailable or fails, the map falls back to a directory view and offers a retry.
+3. The model can use the `vibe_map` tool while the map is attached.
 4. Closing the tab does not detach the map. **Detach** stops model updates and keeps the saved state.
 
-## Layers
+## Latest and archive
 
-- **Auto** holds proactive annotations made by the model.
-- **Manual** holds explicit user-requested presentation changes.
-- Use the layer switch in the map toolbar to choose what is displayed.
-- **Auto → Manual** and **Manual → Auto** perform one-time copies. The target layer is replaced; the active layer does not change. The two layers are independent otherwise.
-
-An explicit request such as “make this red” is written to Manual with `activate: true`; an unprompted relevance or edit marker is written to Auto. A directory/group selector applies its emphasis, style, and score to descendant leaf cells.
+- **Latest** is the layer the model keeps updating. The `vibe_map` tool only writes this layer.
+- **Archive** is a user-controlled, read-only snapshot. It does not exist until the first save. While viewing the archive, editing actions such as expand/collapse, hiding, recoloring, clustering, and description generation are disabled.
+- The toolbar switches between viewing Latest and Archive.
+- **Save Latest to archive** overwrites the archive with Latest; **Restore archive to Latest** overwrites Latest with the archive and displays Latest. Neither operation merges; both ask for confirmation before overwriting, and the UI shows when the archive was saved.
+- Saving is disabled while viewing the archive; switch to Latest first. The toolbar offers **Repartition modules** (disabled while viewing the archive or while a partition is running; it confirms when a module grouping already exists) to call the current session model again. A state migrated from an older version can use it to enter the new default view.
+- The old `auto` / `manual` layers are gone. Reading a v1 state maps `auto` to `latest` and `manual` to `archive`.
 
 ## Default display
 
-- Grouping: working-directory tree.
-- Area: lines of code.
-- Height: function count (Universal Ctags).
-- Color: file type.
+- Grouping: the model's first module partition, at most 16 leaf modules, with parent modules for related modules. Parent modules are containers; leaf modules start collapsed as blocks.
+- Area: `moduleSize = sqrt(lines of code × files)`, with displayed leaf-module areas constrained to a 4× ratio.
+- Height: model-judged `importance` (0–1).
+- Color: hierarchical rainbow module colors by default; on a git repository, the first display uses `hotness` from the most recent 50 non-merge commits.
 - Sort: lines of code, descending.
-- Granularity: files only. Function cells are loaded lazily with Universal Ctags when a file is expanded in `Functions` granularity.
+- Granularity: leaf modules. Expanding a leaf module reveals its files; functions are loaded lazily when a file is expanded in function granularity.
 
-The model can change these mappings, group files into named modules, assign relevance scores, sort by score, focus or hide branches, and expand functions. Scores are the model/user-defined criterion (0–1); use `height: "score"` or `sort: "score"` to surface them. Height can also use `height: "functions"` for the per-file function count parsed by Universal Ctags. The model or the user can attach notes to blocks; selecting a block shows its note in the footer. Hiding affects the map only and never modifies source files.
+The model can change these mappings, group the project into named hierarchical modules, assign relevance or importance scores, change colors, expand/collapse, focus/hide branches, expand functions, attach notes, and so on. Relevance uses `scores` (0–1); structural importance uses `importance` (0–1). `mapping.color: "score"` displays the relevance gradient; `mapping.height: "importance"` displays importance height. `hotness` is recent commit churn and `functions` is the per-file function count. Emphasis, style, relevance, importance, and edit marks on directories/groups inherit to descendants; notes are exact to the selector.
+
+### Palette button
+
+The toolbar palette button switches between **Use default palette** and **Restore previous palette**. The default palette is the module rainbow; the previous palette is the color configuration saved before the current one (for example git hotness, the relevance gradient, or exact color overrides). The summary shows whether the current palette is default or custom; when no previous palette exists the button appears disabled and explains why.
+
+### Clusters (experimental)
+
+The first module partition also asks the model for at most four independent parts, for example implementation, tests, documentation, and configuration. Cluster view is off by default. The **Clusters** button displays each part as a separate rectangular platform; the cluster selector isolates one cluster or shows all. Users or the agent can change `clustering.parts`, toggle the view, or choose the active cluster.
+
+## Model interaction
+
+- When the user asks a question about the project, the agent by default assigns `scores` to relevant modules and sets `mapping.color = "score"`, turning the map into a relevance gradient. `settings.relevanceColoring: false` disables this.
+- Before editing files, the agent marks expected targets with `marks` kind `planned`; after editing it switches them to `changed`. The default colors are amber and green, changeable through `settings.plannedColor` / `settings.changedColor`; `settings.changeHighlighting: false` disables the behavior. Collapsed modules inherit highlights and relevance from their files.
+- The limit of 16 leaf modules applies only to the first partition. Later the user can ask the agent for a different granularity or more submodules; the agent updates `grouping` without that limit.
+- `vibe_map` actions are `inspect`, `update` (Latest only), and `toggle-palette`. `grouping.groups` is a flat list; `parent` references a parent module id. Leaf modules contain path prefixes; parent modules contain no paths.
+- When the user names an exact color or height, the agent uses `style`; ordinary emphasis uses `emphasis`; notes use `notes`.
+- `settings` controls the automatic behaviors and colors. `clustering` controls the experimental cluster view.
 
 ## State
 
-State is stored per session at:
+Per-session state is stored at:
 
 ```text
 $DSH_HOME/vibe-map/sessions/<sessionId>.json
 ```
 
-It is plain JSON and can be inspected or edited directly. The UI polls the host and reflects changes. The model tool, the buttons, and manual JSON edits all operate on the same per-session state. Defaults apply when a layer is created; an existing persisted layer keeps its saved mapping.
+The first-partition cache is stored per repository at:
 
-The tree is derived from the working directory; the state stores presentation, grouping, annotations, scores, notes, expansion, and visibility. File contents are used to count lines and types; function counts are parsed with Universal Ctags for the default height mapping, while function cells are expanded on demand.
+```text
+$DSH_HOME/vibe-map/repos/<hash>.json
+```
+
+Both are plain JSON and can be inspected or edited directly. The UI polls the host and reflects changes. The model tool, buttons, and manual edits operate on the same per-session state. State includes:
+
+- `latest` / `archive` layers with `mapping`, `grouping`, `granularity`, `scores`, `importance`, `style`, `marks`, `settings`, `clustering`, `palette`, `notes`, expansion, visibility, and focus;
+- an `organization` status (idle, working, done, failed, and whether the result came from cache or migration).
+
+Directory trees are derived from the working directory. File contents are used to count lines and types; function counts use Universal Ctags for `functions` height, while function cells are expanded on demand.
 
 ## Known limits
 
-- Function granularity depends on the installed Universal Ctags grammar for the file language. Files without function tags remain file-level leaves.
-- Metrics are line/byte counts, not a full language semantic analysis. Scores let the model encode richer criteria.
+- The first partition, relevance coloring, edit highlights, and description generation require the current session model.
+- Function granularity depends on the installed Universal Ctags grammar; files without function tags remain file-level leaves.
+- Metrics are line/byte counts, function counts, recent git churn, and model-assigned relevance/importance; there is no full language semantic analysis.
+- Clusters use path prefixes only and do not account for cross-cluster file dependencies. The first partition has at most four parts, and the cluster view is off by default.
+- `hotness` counts file changes in the most recent 50 non-merge commits; it is not a full churn analysis.
 - The map is a view; it cannot edit source code.
-- Geometry is rendered with a WebGL depth buffer for per-pixel visibility; labels, notes and selection outlines are canvas overlays. Hovering, selecting, zooming (0.2–16×), panning, fitting, a single drag-mode toggle and a top-view toggle are available. Top view selects blocks by their flat footprint so perspective occlusion does not hide targets. Rotate mode uses horizontal drag for direction/yaw and vertical drag for elevation, with no roll; rotation orbits the current view centre. Pan mode moves the target while the view centre remains the orbit/pivot point. Container floors are raised slightly by nesting level, drawn as translucent backdrops without depth writes and with separate alpha blending so nested floors remain visible, and hit-tested only after leaf blocks. Zero-height leaves receive a small minimum height so their top faces do not coincide with the base plane. Label and highlight anchors are culled when a nearer opaque leaf face covers them; transparent container floors do not hide labels. Labels are clamped to 8–22px and scale within that range. A browser with WebGL support is required. Layout uses a squarified treemap with a 24:1 area-ratio legibility floor between siblings; the ratio floor affects visual layout only. Tiny blocks use an ellipsis for long names. Expanded folders and expanded function-container files do not draw the parent white pill over their children; collapsed folders and files keep their label, and grouping containers keep their structural label. A layer can also hide Markdown/text documentation files with its document filter. Selecting a file, folder, or function exposes a "Generate description" action that asks the current session model, grounds the answer in the scope context, and saves the result as that block's note. It requires a live session model.
+- Geometry uses a WebGL depth buffer for per-pixel visibility; labels, notes, marks, and selection outlines are Canvas overlays. Hovering, selecting, zooming (0.2–16×), panning, fitting, a drag-mode toggle, and a top-view toggle are available. Top view selects by flat footprint. Rotate mode uses horizontal drag for yaw and vertical drag for elevation, with no roll; rotation orbits the current view centre. Pan mode moves the target while the view centre remains the pivot. Container floors are raised slightly by nesting level and drawn as translucent backdrops without depth writes. Zero-height leaves receive a small minimum height. Label and highlight anchors are culled when a nearer opaque leaf face covers them. Labels are clamped to 8–22px. A browser with WebGL is required. Layout uses a squarified treemap with a 24:1 area-ratio legibility floor between siblings; the 4× leaf-module ceiling is applied in the host. Expanded folders and expanded function-container files do not draw the parent white pill over their children; collapsed folders and files keep their label, and grouping/cluster containers keep their structural label. A layer can hide Markdown/text documentation files. Selecting a file, folder, module, or function exposes a "Generate description" action that asks the current session model and saves the result as that block's note.

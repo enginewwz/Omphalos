@@ -10,6 +10,7 @@ export const MAX_FILES = 8000
 const MAX_FILE_BYTES = 2 * 1024 * 1024
 const MAX_CTAGS_BUFFER = 8 * 1024 * 1024
 const CTAGS_TIMEOUT_MS = 20_000
+const HOTNESS_COMMIT_LIMIT = 50
 
 const IGNORED_DIRS = new Set([
   '.git', '.hg', '.svn', '.dsh', 'node_modules', 'bower_components',
@@ -182,6 +183,42 @@ async function listWithGit(cwd) {
   return [...new Set(entries)]
 }
 
+/**
+ * Count how many of the most recent non-merge commits touched each file.
+ * This is a lightweight proxy for "hot spots" and is only used for display.
+ */
+async function readGitHotness(cwd) {
+  const marker = '__VIBEMAP_COMMIT__'
+  try {
+    const { stdout } = await execFileAsync('git', [
+      'log',
+      '-n', String(HOTNESS_COMMIT_LIMIT),
+      '--no-merges',
+      `--pretty=format:${marker}`,
+      '--name-only',
+      '--relative',
+      '--no-renames',
+    ], { cwd, maxBuffer: 32 * 1024 * 1024, timeout: 20_000 })
+    const counts = new Map()
+    let commits = 0
+    for (const raw of stdout.split('\n')) {
+      const line = raw.trim()
+      if (line === '') continue
+      if (line === marker) {
+        commits += 1
+        continue
+      }
+      const path = cleanPath(toPosix(line))
+      if (path === '') continue
+      counts.set(path, (counts.get(path) ?? 0) + 1)
+    }
+    if (commits === 0) return { available: false, commits: 0, files: counts }
+    return { available: true, commits, files: counts }
+  } catch {
+    return { available: false, commits: 0, files: new Map() }
+  }
+}
+
 async function walkDirectory(cwd, relative = '', output = []) {
   if (output.length > MAX_FILES) return output
   const absolute = join(cwd, relative)
@@ -272,6 +309,7 @@ export async function scanRepository(cwd, options = {}) {
   const warnings = []
   if (truncated) warnings.push(`file list truncated at ${MAX_FILES} files`)
   if (mode === 'walk') warnings.push('git ls-files unavailable; used directory walk without .gitignore')
+  const hotnessPromise = readGitHotness(absoluteCwd)
 
   const root = {
     id: 'root',
@@ -284,6 +322,7 @@ export async function scanRepository(cwd, options = {}) {
     children: [],
     fileCount: 0,
     typeCounts: {},
+    hotness: 0,
   }
   const byPath = new Map()
   const directories = new Map([['', root]])
@@ -311,6 +350,7 @@ export async function scanRepository(cwd, options = {}) {
           children: [],
           fileCount: 0,
           typeCounts: {},
+          hotness: 0,
         }
         directories.set(dirPath, node)
         byPath.set(dirPath, node)
@@ -331,10 +371,17 @@ export async function scanRepository(cwd, options = {}) {
       children: [],
       fileCount: 1,
       typeCounts: { [metric.fileType]: 1 },
+      hotness: 0,
     }
     files.set(relativePath, fileNode)
     byPath.set(relativePath, fileNode)
     parent.children.push(fileNode)
+  }
+
+  const hotness = await hotnessPromise
+  for (const [path, count] of hotness.files) {
+    const file = files.get(path)
+    if (file !== undefined && count > 0) file.hotness = count
   }
 
   function aggregate(node) {
@@ -342,12 +389,14 @@ export async function scanRepository(cwd, options = {}) {
     let loc = 0
     let bytes = 0
     let fileCount = 0
+    let totalHotness = 0
     const typeCounts = {}
     for (const child of node.children) {
       if (child.kind === 'dir') aggregate(child)
       loc += child.loc
       bytes += child.bytes
       fileCount += child.fileCount
+      totalHotness += child.hotness ?? 0
       for (const [type, count] of Object.entries(child.typeCounts ?? {})) {
         typeCounts[type] = (typeCounts[type] ?? 0) + count
       }
@@ -356,6 +405,7 @@ export async function scanRepository(cwd, options = {}) {
     node.bytes = bytes
     node.fileCount = fileCount
     node.typeCounts = typeCounts
+    node.hotness = totalHotness
   }
   aggregate(root)
 
@@ -377,6 +427,11 @@ export async function scanRepository(cwd, options = {}) {
     warnings,
     scannedAt: Date.now(),
     stats,
+    git: {
+      available: hotness.available,
+      commits: hotness.commits,
+      window: HOTNESS_COMMIT_LIMIT,
+    },
   }
 }
 

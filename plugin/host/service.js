@@ -1,30 +1,53 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { buildView } from './view.js'
 import { scanRepository } from './scan.js'
 import {
-  applyPatch, cloneLayer, defaultState, normalizeState, syncLayers, touchRevision,
+  applyPatch, cloneLayer, defaultState, normalizeState, restoreArchive, saveArchive,
+  toggleLayerPalette, touchRevision,
 } from './state.js'
-import { cleanPath, readJsonFile, toPosix, validateSessionId, writeJsonAtomic } from './util.js'
+import { organizationLayerPatch, sanitizeOrganizationData } from './organize.js'
+import { cleanPath, isRecord, readJsonFile, toPosix, validateSessionId, writeJsonAtomic } from './util.js'
+
+const ORGANIZATION_FILE_VERSION = 1
 
 function summaryOfLayer(layer) {
+  const parents = new Set(layer.grouping.groups
+    .filter(group => group.parent !== null)
+    .map(group => group.parent))
   return {
     mapping: { ...layer.mapping },
     sort: layer.sort,
     sortDir: layer.sortDir,
     granularity: layer.granularity,
-    grouping: { mode: layer.grouping.mode, groupCount: layer.grouping.groups.length },
+    grouping: {
+      mode: layer.grouping.mode,
+      groupCount: layer.grouping.groups.length,
+      leafModules: layer.grouping.groups.filter(group => !parents.has(group.id)).length,
+    },
     hidden: layer.hidden.length,
     collapsed: layer.collapsed.length,
     expanded: layer.expanded.length,
     emphasis: Object.keys(layer.emphasis).length,
     style: Object.keys(layer.style).length,
     scores: Object.keys(layer.scores).length,
+    importance: Object.keys(layer.importance ?? {}).length,
     notes: Object.keys(layer.notes ?? {}).length,
+    marks: Object.keys(layer.marks ?? {}).length,
     filters: { hideDocuments: layer.filters?.hideDocuments === true },
     focus: layer.focus,
+    settings: { ...layer.settings },
+    clustering: {
+      enabled: layer.clustering?.enabled === true,
+      active: layer.clustering?.active ?? null,
+      parts: layer.clustering?.parts?.length ?? 0,
+    },
+    palette: {
+      mode: layer.palette?.mode ?? 'default',
+      hasPrevious: layer.palette?.previous !== null && layer.palette?.previous !== undefined,
+    },
   }
 }
 
@@ -67,10 +90,29 @@ function validatePatchTargets(base, state, layerName, patch) {
       checkSelector(entry.path, 'scores.path')
     }
   }
+  if (patch.importance !== undefined) {
+    for (const entry of patch.importance) {
+      if (entry.score === null) continue
+      checkSelector(entry.path, 'importance.path')
+    }
+  }
   if (patch.notes !== undefined) {
     for (const entry of patch.notes) {
       if (entry.text === null) continue
       checkSelector(entry.path, 'notes.path')
+    }
+  }
+  if (patch.marks !== undefined) {
+    for (const entry of patch.marks) {
+      if (entry.kind === null) continue
+      checkSelector(entry.path, 'marks.path')
+    }
+  }
+  if (patch.clustering !== undefined && patch.clustering.parts !== undefined) {
+    for (const part of layer.clustering.parts) {
+      for (const path of part.paths) {
+        if (!base.byPath.has(path)) throw new Error(`cluster "${part.label}" names an unknown path: ${path}`)
+      }
     }
   }
   for (const [key, label] of [['hide', 'hide'], ['collapse', 'collapse'], ['expand', 'expand']]) {
@@ -89,6 +131,13 @@ export class MapService {
     this.dirty = new Set()
     this.scans = new Map()
     this.locks = new Map()
+    this.organizer = null
+    this.organizing = new Map()
+    this.repoOrganizing = new Map()
+  }
+
+  setOrganizer(organizer) {
+    this.organizer = typeof organizer === 'function' ? organizer : null
   }
 
   stateDir() {
@@ -98,6 +147,38 @@ export class MapService {
   stateFile(sessionId) {
     validateSessionId(sessionId)
     return join(this.stateDir(), `${sessionId}.json`)
+  }
+
+  repoCacheFile(cwd) {
+    const key = createHash('sha1').update(cwd).digest('hex').slice(0, 24)
+    return join(this.home, 'vibe-map', 'repos', `${key}.json`)
+  }
+
+  async readRepoOrganization(cwd) {
+    let raw
+    try {
+      raw = await readJsonFile(this.repoCacheFile(cwd))
+    } catch (error) {
+      this.logger.warn?.('vibe-map: ignored an unreadable repository organization cache: %s', error instanceof Error ? error.message : String(error))
+      return undefined
+    }
+    if (raw === undefined || !isRecord(raw)) return undefined
+    if (raw.cwd !== cwd) return undefined
+    if (!Array.isArray(raw.modules)) return undefined
+    return {
+      modules: raw.modules,
+      clusters: Array.isArray(raw.clusters) ? raw.clusters : [],
+    }
+  }
+
+  async writeRepoOrganization(cwd, data) {
+    await writeJsonAtomic(this.repoCacheFile(cwd), {
+      version: ORGANIZATION_FILE_VERSION,
+      cwd,
+      createdAt: Date.now(),
+      modules: data.modules,
+      clusters: data.clusters,
+    })
   }
 
   async readState(sessionId) {
@@ -190,8 +271,16 @@ export class MapService {
       activeLayer: state.activeLayer,
       layer: view.layer,
       layers: {
-        auto: summaryOfLayer(state.layers.auto),
-        manual: summaryOfLayer(state.layers.manual),
+        latest: summaryOfLayer(state.layers.latest),
+        archive: state.layers.archive === null ? null : summaryOfLayer(state.layers.archive),
+      },
+      hasArchive: state.layers.archive !== null,
+      archiveUpdatedAt: state.archiveUpdatedAt,
+      organization: state.organization,
+      git: {
+        available: base.git?.available === true,
+        commits: base.git?.commits ?? 0,
+        window: base.git?.window ?? 0,
       },
       tree: view.tree,
       legend: view.legend,
@@ -209,6 +298,145 @@ export class MapService {
       cwd: base.cwd,
     })
     return this.payload(state, base, view)
+  }
+
+  markOrganizationFailedLocked(state, base, error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const latest = state.layers.latest
+    if (latest.grouping.mode === 'directory' && Object.keys(latest.importance ?? {}).length === 0) {
+      try {
+        const mapping = {
+          area: 'moduleSize',
+          height: 'loc',
+          color: base.git?.available === true ? 'hotness' : 'module',
+        }
+        if (
+          latest.mapping.area !== mapping.area
+          || latest.mapping.height !== mapping.height
+          || latest.mapping.color !== mapping.color
+        ) {
+          applyPatch(state, 'latest', { mapping })
+        }
+      } catch (cause) {
+        this.logger.warn?.('vibe-map: failed to apply fallback mapping: %s', cause instanceof Error ? cause.message : String(cause))
+      }
+    }
+    state.organization = {
+      status: 'failed',
+      error: message.slice(0, 1000),
+      source: null,
+      updatedAt: Date.now(),
+    }
+    touchRevision(state)
+  }
+
+  async prepareOrganizationLocked(sessionId, state, base, options = {}) {
+    const force = options.force === true
+    if (state.attached !== true) return 'none'
+    if (!force && state.organization.status === 'done') return 'none'
+    if (state.organization.status === 'working' && this.organizing.has(sessionId)) return 'none'
+    if (force && state.organization.status === 'working' && this.organizing.has(sessionId)) return 'none'
+
+    if (!force) {
+      const cached = await this.readRepoOrganization(base.cwd)
+      if (cached !== undefined) {
+        try {
+          const data = sanitizeOrganizationData(cached, base)
+          const preview = structuredClone(state)
+          applyPatch(preview, 'latest', organizationLayerPatch(data, base))
+          preview.organization = {
+            status: 'done',
+            error: null,
+            source: 'cache',
+            updatedAt: Date.now(),
+          }
+          Object.assign(state, preview)
+          return 'applied'
+        } catch (error) {
+          this.logger.warn?.('vibe-map: ignored an unusable repository organization cache: %s', error instanceof Error ? error.message : String(error))
+        }
+      }
+    }
+
+    if (typeof this.organizer !== 'function') {
+      this.markOrganizationFailedLocked(state, base, 'the session model is unavailable')
+      return 'failed'
+    }
+    state.organization = {
+      status: 'working',
+      error: null,
+      source: null,
+      updatedAt: Date.now(),
+    }
+    touchRevision(state)
+    return 'start'
+  }
+
+  scheduleModelOrganization(sessionId, base) {
+    if (this.organizing.has(sessionId)) return
+    let repoPromise = this.repoOrganizing.get(base.cwd)
+    if (repoPromise === undefined) {
+      const run = (async () => {
+        if (typeof this.organizer !== 'function') throw new Error('the session model is unavailable')
+        const data = await this.organizer({ sessionId, base })
+        if (!isRecord(data) || !Array.isArray(data.modules)) {
+          throw new Error('the organizer returned an invalid result')
+        }
+        try {
+          await this.writeRepoOrganization(base.cwd, data)
+        } catch (error) {
+          this.logger.warn?.('vibe-map: could not cache repository organization: %s', error instanceof Error ? error.message : String(error))
+        }
+        return data
+      })()
+      repoPromise = run.finally(() => {
+        if (this.repoOrganizing.get(base.cwd) === repoPromise) this.repoOrganizing.delete(base.cwd)
+      })
+      this.repoOrganizing.set(base.cwd, repoPromise)
+    }
+    const promise = repoPromise
+      .then(data => this.completeOrganization(sessionId, base, data))
+      .catch(error => this.failOrganization(sessionId, base, error))
+      .finally(() => {
+        if (this.organizing.get(sessionId) === promise) this.organizing.delete(sessionId)
+      })
+    this.organizing.set(sessionId, promise)
+  }
+
+  async completeOrganization(sessionId, base, data) {
+    return this.withLock(sessionId, async () => {
+      const state = await this.readState(sessionId)
+      if (state === undefined || state.attached !== true) return
+      if (state.cwd !== base.cwd) return
+      if (state.organization.status !== 'working') return
+      let canonical
+      try {
+        canonical = sanitizeOrganizationData(data, base)
+      } catch (error) {
+        this.markOrganizationFailedLocked(state, base, error)
+        await this.saveState(state)
+        return
+      }
+      const preview = structuredClone(state)
+      applyPatch(preview, 'latest', organizationLayerPatch(canonical, base))
+      preview.organization = {
+        status: 'done',
+        error: null,
+        source: 'model',
+        updatedAt: Date.now(),
+      }
+      await this.saveState(preview)
+    })
+  }
+
+  async failOrganization(sessionId, base, error) {
+    return this.withLock(sessionId, async () => {
+      const state = await this.readState(sessionId)
+      if (state === undefined || state.attached !== true) return
+      if (state.organization.status !== 'working') return
+      this.markOrganizationFailedLocked(state, base, error)
+      await this.saveState(state)
+    })
   }
 
   async attach(sessionId, options = {}) {
@@ -231,6 +459,8 @@ export class MapService {
       state.attached = true
       state.revision += 1
       state.updatedAt = Date.now()
+      const plan = await this.prepareOrganizationLocked(sessionId, state, base)
+      if (plan === 'start') this.scheduleModelOrganization(sessionId, base)
       await this.saveState(state)
       if (fresh) this.logger.info?.('vibe-map: attached %s (%s)', sessionId, currentCwd)
       return this.buildPayload(state, base, state.activeLayer)
@@ -239,7 +469,7 @@ export class MapService {
 
   async view(sessionId) {
     validateSessionId(sessionId)
-    const state = await this.readState(sessionId)
+    let state = await this.readState(sessionId)
     if (state === undefined) return { exists: false, sessionId }
     if (!state.attached) {
       return {
@@ -250,10 +480,25 @@ export class MapService {
         revision: state.revision,
         activeLayer: state.activeLayer,
         layers: {
-          auto: summaryOfLayer(state.layers.auto),
-          manual: summaryOfLayer(state.layers.manual),
+          latest: summaryOfLayer(state.layers.latest),
+          archive: state.layers.archive === null ? null : summaryOfLayer(state.layers.archive),
         },
+        hasArchive: state.layers.archive !== null,
+        archiveUpdatedAt: state.archiveUpdatedAt,
+        organization: state.organization,
       }
+    }
+    if (state.organization.status === 'working' && !this.organizing.has(sessionId)) {
+      await this.withLock(sessionId, async () => {
+        const current = await this.readState(sessionId)
+        if (current?.attached === true && current.organization.status === 'working' && !this.organizing.has(sessionId)) {
+          const base = await this.ensureBase(sessionId, current.cwd)
+          this.markOrganizationFailedLocked(current, base, 'the organization was interrupted; retry from the map')
+          await this.saveState(current)
+        }
+      })
+      state = await this.readState(sessionId)
+      if (state === undefined) return { exists: false, sessionId }
     }
     const base = await this.ensureBase(sessionId, state.cwd)
     return this.buildPayload(state, base, state.activeLayer)
@@ -261,23 +506,28 @@ export class MapService {
 
   async apply(sessionId, { layer, patch, activate = false }) {
     validateSessionId(sessionId)
-    if (layer !== 'auto' && layer !== 'manual') throw new Error('layer must be auto or manual')
     if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('patch must be an object')
     return this.withLock(sessionId, async () => {
       const state = await this.readState(sessionId)
       if (state === undefined) throw new Error('map is not attached to this session')
       if (state.attached !== true) throw new Error('map is not attached to this session')
+      const target = layer === undefined ? state.activeLayer : layer
+      if (target !== 'latest' && target !== 'archive') throw new Error('layer must be latest or archive')
+      if (state.layers[target] === null) throw new Error('the archive is empty; save Latest to archive first')
+      if (target === 'archive' && Object.keys(patch).length > 0) {
+        throw new Error('the archive is read-only; restore it to Latest to edit it')
+      }
       const base = await this.ensureBase(sessionId, state.cwd)
       const preview = structuredClone(state)
-      applyPatch(preview, layer, patch)
-      validatePatchTargets(base, preview, layer, patch)
-      preview.activeLayer = activate ? layer : preview.activeLayer
+      applyPatch(preview, target, patch)
+      validatePatchTargets(base, preview, target, patch)
+      preview.activeLayer = activate ? target : preview.activeLayer
       await this.saveState(preview)
       return this.buildPayload(preview, base, preview.activeLayer)
     })
   }
 
-  async sync(sessionId, { from, to }) {
+  async saveArchive(sessionId) {
     validateSessionId(sessionId)
     return this.withLock(sessionId, async () => {
       const state = await this.readState(sessionId)
@@ -285,10 +535,55 @@ export class MapService {
       if (state.attached !== true) throw new Error('map is not attached to this session')
       const base = await this.ensureBase(sessionId, state.cwd)
       const preview = structuredClone(state)
-      syncLayers(preview, from, to)
+      saveArchive(preview)
       await this.saveState(preview)
       return this.buildPayload(preview, base, preview.activeLayer)
     })
+  }
+
+  async restoreArchive(sessionId) {
+    validateSessionId(sessionId)
+    return this.withLock(sessionId, async () => {
+      const state = await this.readState(sessionId)
+      if (state === undefined) throw new Error('map is not attached to this session')
+      if (state.attached !== true) throw new Error('map is not attached to this session')
+      if (state.layers.archive === null) throw new Error('the archive is empty; save Latest to archive first')
+      const base = await this.ensureBase(sessionId, state.cwd)
+      const preview = structuredClone(state)
+      restoreArchive(preview)
+      await this.saveState(preview)
+      return this.buildPayload(preview, base, preview.activeLayer)
+    })
+  }
+
+  async togglePalette(sessionId, layerName) {
+    validateSessionId(sessionId)
+    return this.withLock(sessionId, async () => {
+      const state = await this.readState(sessionId)
+      if (state === undefined) throw new Error('map is not attached to this session')
+      if (state.attached !== true) throw new Error('map is not attached to this session')
+      const base = await this.ensureBase(sessionId, state.cwd)
+      const preview = structuredClone(state)
+      const target = layerName === undefined ? preview.activeLayer : layerName
+      if (target === 'archive') throw new Error('the archive is read-only; restore it to Latest to edit it')
+      toggleLayerPalette(preview, target)
+      await this.saveState(preview)
+      return this.buildPayload(preview, base, preview.activeLayer)
+    })
+  }
+
+  async organize(sessionId, options = {}) {
+    validateSessionId(sessionId)
+    await this.withLock(sessionId, async () => {
+      const state = await this.readState(sessionId)
+      if (state === undefined) throw new Error('map is not attached to this session')
+      if (state.attached !== true) throw new Error('map is not attached to this session')
+      const base = await this.ensureBase(sessionId, state.cwd)
+      const plan = await this.prepareOrganizationLocked(sessionId, state, base, { force: options.force === true })
+      if (plan === 'start') this.scheduleModelOrganization(sessionId, base)
+      await this.saveState(state)
+    })
+    return this.view(sessionId)
   }
 
   async detach(sessionId) {
@@ -306,6 +601,13 @@ export class MapService {
         cwd: state.cwd,
         revision: state.revision,
         activeLayer: state.activeLayer,
+        layers: {
+          latest: summaryOfLayer(state.layers.latest),
+          archive: state.layers.archive === null ? null : summaryOfLayer(state.layers.archive),
+        },
+        hasArchive: state.layers.archive !== null,
+        archiveUpdatedAt: state.archiveUpdatedAt,
+        organization: state.organization,
       }
     })
   }
@@ -339,8 +641,22 @@ export class MapService {
       state.cwd = nextCwd
       state.repo = nextCwd
       this.invalidateBase(sessionId)
+      state.organization = {
+        status: 'idle',
+        error: null,
+        source: null,
+        updatedAt: Date.now(),
+      }
       touchRevision(state)
       await this.saveState(state)
+      try {
+        const base = await this.ensureBase(sessionId, nextCwd, true)
+        const plan = await this.prepareOrganizationLocked(sessionId, state, base)
+        if (plan === 'start') this.scheduleModelOrganization(sessionId, base)
+        await this.saveState(state)
+      } catch (error) {
+        this.logger.warn?.('vibe-map: could not organize the new working directory: %s', error instanceof Error ? error.message : String(error))
+      }
     })
   }
 
@@ -350,7 +666,11 @@ export class MapService {
     if (state === undefined) throw new Error('map is not attached to this session')
     if (state.attached !== true) throw new Error('map is not attached to this session')
     const base = await this.ensureBase(sessionId, state.cwd)
-    const view = await this.buildPayload(state, base, state.activeLayer)
+    const layerName = options.layer === 'latest' || options.layer === 'archive'
+      ? options.layer
+      : state.activeLayer
+    if (state.layers[layerName] === null) throw new Error('the archive is empty; save Latest to archive first')
+    const view = await this.buildPayload(state, base, layerName)
     return { state, base, view, path: options.path }
   }
 }

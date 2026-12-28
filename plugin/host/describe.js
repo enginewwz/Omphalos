@@ -33,8 +33,23 @@ function selectedFilePaths({ base, state, view, node, selector }) {
   if (node?.kind === 'file' || node?.kind === 'function') return [node.path]
   if (node?.kind === 'group') {
     const id = selector.startsWith('group:') ? selector.slice(6) : ''
-    const group = state.layers[state.activeLayer].grouping.groups.find(entry => entry.id === id)
-    if (group !== undefined) return group.paths
+    const groups = state.layers[state.activeLayer].grouping.groups
+    if (id === 'other') {
+      return [...base.files.keys()].filter(path => !groups.some(group =>
+        group.paths.some(prefix => path === prefix || path.startsWith(`${prefix}/`))))
+    }
+    const group = groups.find(entry => entry.id === id)
+    if (group !== undefined) {
+      const paths = []
+      const visitGroup = entry => {
+        for (const path of entry.paths) paths.push(path)
+        for (const child of groups) {
+          if (child.parent === entry.id) visitGroup(child)
+        }
+      }
+      visitGroup(group)
+      return paths
+    }
     const paths = []
     const visit = entry => {
       if (entry?.kind === 'file' || entry?.kind === 'function') {
@@ -159,6 +174,9 @@ export async function generateScopeDescription({
   }
   if (typeof stream !== 'function') throw new Error('description generation is unavailable')
   const inspector = await service.inspect(sessionId)
+  if (inspector.state.activeLayer === 'archive') {
+    throw new Error('the archive is read-only; restore it to Latest to edit it')
+  }
   const prompt = await buildDescriptionPrompt({
     base: inspector.base,
     view: inspector.view,

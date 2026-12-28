@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { registerApi } from './host/api.js'
 import { generateScopeDescription } from './host/describe.js'
+import { generateOrganization } from './host/organize.js'
 import { MapService } from './host/service.js'
 import { createToolRegistration } from './host/tool.js'
 
@@ -9,23 +10,30 @@ export const name = 'vibe-map'
 export const inject = ['tools', 'systemPrompt', 'sessionQuery', 'workingDirectory']
 
 const PROMPT = `## Vibe Map
-A Vibe Map is attached to this session (active layer: {{layer}}). It is a presentation-only view; do not use it to edit files. Use the \`vibe_map\` tool to keep it aligned with the user's work.
-
-- Proactively mark what matters in the \`auto\` layer (omit \`activate\`).
-- When the user explicitly asks how the map should look, update the \`manual\` layer and set \`activate: true\`. Obey an exact color or height when given; otherwise rely on the default \`emphasis\` templates.
-- Before editing files, mark the files you expect to change. After editing, update their emphasis or score.
-- The model decides the relevance criterion: assign scores 0..1 and use \`mapping.height: "score"\`, \`mapping.color: "score"\`, or \`sort: "score"\` when a ranking is useful. Use \`grouping\` or \`mapping\` when the user asks for a module view or a different visual measure.
-- When the user asks for background on a block, or a short orientation note would help, add a concise \`notes\` entry. The note appears when the user clicks that block.
-- Prefer emphasis, style, scores, mapping, and sorting. Hide branches only when the user explicitly asks to remove unrelated content from the map.
-- Use \`filters.hideDocuments\` when the user wants to focus the map on code rather than documentation files.
-- Use \`vibe_map\` with \`action: "inspect"\` when you need the current mapping or node selectors. The initial height maps to function count; change it only when the user asks or a different measure is clearly better.`
+A Vibe Map is attached to this session (displayed view: {{view}}). It is a presentation-only view; do not use it to edit files. Use the \`vibe_map\` tool to keep it aligned with the user's work.
+- You write the \`latest\` layer only; \`archive\` is a user-controlled snapshot. Pass \`activate: true\` when an update should also switch the display to Latest.
+- Default view: leaf modules of the project (the first automatic partition has at most 16 leaf modules, grouped under parent modules when related). Leaf modules start collapsed, so their files are hidden until a module is expanded. Use \`grouping\` with a flat group list and \`parent\` ids to change granularity or to detail a submodule; after the first partition there is no 16-leaf limit. Leaf modules contain repo-relative path prefixes; parent modules contain child modules and no paths.
+- Default mappings: area = \`moduleSize\` (sqrt(lines × files); displayed leaf-module areas stay within 4×), height = \`importance\` (your 0..1 architectural judgment), color = \`module\` or, on a git repository, \`hotness\` (recent commit churn). \`importance\` drives height; \`scores\` are relevance to the current question. Use \`mapping\` or \`sort\` when the user asks for another measure.
+- When the user asks a question about the project, proactively assign relevance scores 0..1 to the relevant modules and set \`mapping.color: "score"\`, so the map becomes a relevance gradient. This proactive behavior is currently {{relevance}}. Keep area and height stable unless asked. Use \`mapping.height: "hotness"\` for commit churn and \`mapping.color: "module"\` for the default module palette.
+- Before editing files, mark the selectors you expect to change with \`marks\` kind \`planned\`; after editing, switch them to \`changed\`. Use kind \`null\` to clear stale marks. This behavior is currently {{change}}; planned/changed colors are {{planned}} / {{changed}}. Two different highlight colors are expected.
+- To show files inside a leaf module, expand its \`group:<id>\` selector (collapse it again to hide them). Function cells still require \`granularity: "function"\` and expanding a file. Use \`focus\`, \`style\` (exact colors/heights), \`emphasis\`, and \`notes\` for ordinary styling; use \`style\` when the user names an exact color or height.
+- \`settings\` can turn \`relevanceColoring\` or \`changeHighlighting\` off and change \`plannedColor\`/\`changedColor\`. When the user asks to disable or restyle these behaviors, update \`settings\` instead of changing the stored data.\n- The experimental cluster view uses \`clustering.parts\` (up to 4 independent parts at startup, e.g. implementation vs tests), \`clustering.enabled\`, and \`clustering.active\`. It is off by default; turn it on only when the user asks.
+- Use \`action: "toggle-palette"\` when the user asks for the default palette or the previous palette. It switches the latest layer between the default module palette and the previous color scheme.
+- Use \`action: "inspect"\` when you need the current mapping, selectors, importance, marks, settings, or cluster state.
+- Prefer emphasis, scores, mapping, and sorting over hide. Hide branches only when the user explicitly asks to remove unrelated content from the map.`
 
 function promptText(service, context) {
   const sessionId = context?.agent?.session?.id
   if (typeof sessionId !== 'string') return ''
   const state = service.readStateSync(sessionId)
   if (state?.attached !== true) return ''
-  return PROMPT.replace('{{layer}}', state.activeLayer)
+  const settings = state.layers.latest.settings ?? {}
+  return PROMPT
+    .replaceAll('{{view}}', state.activeLayer)
+    .replaceAll('{{relevance}}', settings.relevanceColoring === false ? 'disabled' : 'enabled')
+    .replaceAll('{{change}}', settings.changeHighlighting === false ? 'disabled' : 'enabled')
+    .replaceAll('{{planned}}', settings.plannedColor ?? '#f59e0b')
+    .replaceAll('{{changed}}', settings.changedColor ?? '#22c55e')
 }
 
 export function apply(ctx) {
@@ -48,7 +56,7 @@ export function apply(ctx) {
 
   let describeScope = null
   ctx.inject(['llm', 'agents'], scope => {
-    const handler = ({ sessionId, selector, locale }) => {
+    const describe = ({ sessionId, selector, locale }) => {
       const agent = scope.agents.get(sessionId)
       return generateScopeDescription({
         service,
@@ -60,10 +68,22 @@ export function apply(ctx) {
         logger: scope.logger,
       })
     }
-    describeScope = handler
+    const organize = ({ sessionId, base }) => {
+      const agent = scope.agents.get(sessionId)
+      return generateOrganization({
+        sessionId,
+        base,
+        selection: agent?.model?.current?.(),
+        stream: options => scope.llm.stream(options),
+        logger: scope.logger,
+      })
+    }
+    describeScope = describe
+    service.setOrganizer(organize)
     scope.effect(() => () => {
-      if (describeScope === handler) describeScope = null
-    }, 'vibe-map: describe')
+      if (describeScope === describe) describeScope = null
+      if (service.organizer === organize) service.setOrganizer(null)
+    }, 'vibe-map: model helpers')
   })
 
   ctx.inject(['webServer'], scope => {

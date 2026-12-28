@@ -1,6 +1,6 @@
 {
   "name": "dsh-vibe-map",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "A session-scoped, model-maintained 2.5D code map for DeepSeek Harness.",
