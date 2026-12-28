@@ -20,7 +20,9 @@ export function cleanPath(value) {
 }
 
 export function isChildPath(parent, candidate) {
-  return candidate === parent || candidate.startsWith(`${parent}/`)
+  const base = toPosix(parent).replace(/\/+$/, '')
+  const target = toPosix(candidate)
+  return target === base || target.startsWith(`${base}/`)
 }
 
 export function baseName(value) {

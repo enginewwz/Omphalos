@@ -192,23 +192,29 @@ async function readGitHotness(cwd) {
   try {
     const { stdout } = await execFileAsync('git', [
       'log',
+      '-z',
       '-n', String(HOTNESS_COMMIT_LIMIT),
       '--no-merges',
-      `--pretty=format:${marker}`,
+      `--pretty=format:%x00${marker}%x00`,
       '--name-only',
       '--relative',
       '--no-renames',
     ], { cwd, maxBuffer: 32 * 1024 * 1024, timeout: 20_000 })
     const counts = new Map()
     let commits = 0
-    for (const raw of stdout.split('\n')) {
-      const line = raw.trim()
-      if (line === '') continue
-      if (line === marker) {
+    for (const token of stdout.split('\0')) {
+      if (token === '') continue
+      if (token.trim() === marker) {
         commits += 1
         continue
       }
-      const path = cleanPath(toPosix(line))
+      // With -z, git separates every path with NUL and prints the first path
+      // of each commit after a newline. Do not trim the rest of the token:
+      // spaces can legitimately belong to a filename, and -z keeps non-ASCII
+      // paths unquoted regardless of core.quotePath (which matters on Windows).
+      const raw = token.startsWith('\n') ? token.slice(1) : token
+      if (raw === '') continue
+      const path = cleanPath(toPosix(raw))
       if (path === '') continue
       counts.set(path, (counts.get(path) ?? 0) + 1)
     }
