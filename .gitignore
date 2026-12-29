@@ -161,3 +161,5 @@ build/
 
 # isolated dsh dev home
 .dsh/
+
+test/
