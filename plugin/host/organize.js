@@ -434,7 +434,7 @@ export async function generateOrganization({
     }],
     maxTokens: 4000,
     temperature: 0.2,
-    purpose: 'vibe-map-organization',
+    purpose: 'omphalos-organization',
   })) {
     if (chunk?.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
     if (chunk?.type === 'finish' && (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted')) {
@@ -445,7 +445,7 @@ export async function generateOrganization({
   const raw = parseJsonObject(text)
   const data = sanitizeOrganizationData(raw, base)
   logger.info?.(
-    'vibe-map: generated organization for %s (%d modules, %d clusters)',
+    'omphalos: generated organization for %s (%d modules, %d clusters)',
     sessionId,
     data.modules.length,
     data.clusters.length,

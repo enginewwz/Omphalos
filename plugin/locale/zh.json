@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Vibe Map",
+    "title": "Omphalos",
     "description": "按会话维护的 2.5D 代码地图：由模型划分模块，以重要性决定高度，支持 git 热度与相关度渐变、计划/已修改高亮、用户存档切换以及实验性聚类视图。",
     "detail": "docs/DETAIL.zh.md"
   }

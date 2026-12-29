@@ -243,7 +243,7 @@ export function toolParameters() {
 
 export function toolDescription() {
   return [
-    'Inspect or update the Vibe Map attached to this Session.',
+    'Inspect or update the Omphalos map attached to this Session.',
     'It changes only the map presentation state; it never edits source files.',
     'You always write the latest layer. The archive is a user-controlled snapshot; never try to edit it.',
     'The default view shows leaf modules (at most 16 at first organization, with parent modules for related modules); their files stay hidden until a module is expanded. Use grouping with a flat group list and parent ids to change module granularity or to detail a submodule; the earlier 16-leaf limit does not apply to later changes. Leaf modules contain path prefixes, parent modules contain child modules.',
@@ -326,7 +326,7 @@ export function formatInspect(info) {
   const payload = view
   const layer = payload.layer
   const lines = []
-  lines.push(`Vibe Map · displayed view ${state.activeLayer}`)
+  lines.push(`Omphalos · displayed view ${state.activeLayer}`)
   lines.push(`working directory: ${payload.cwd}`)
   lines.push(`organization: ${payload.organization?.status ?? 'unknown'}`)
   lines.push(`inspected layer: ${layerFacts(layer)}`)
@@ -373,7 +373,7 @@ export function formatUpdate(payload, target, active) {
     ? 'now displayed'
     : `active view remains ${payload.activeLayer}`
   return [
-    `Vibe Map updated · ${target} layer (${viewText})`,
+    `Omphalos updated · ${target} layer (${viewText})`,
     facts,
     `visible: ${payload.stats.visibleFiles} files, ${fmtNumber(payload.stats.visibleLoc)} LoC, ${payload.stats.visibleFunctions} functions`,
   ].join('\n')
@@ -383,12 +383,12 @@ export function formatPalette(payload) {
   const layer = payload.layers?.latest
   const mode = layer?.palette?.mode ?? 'default'
   const previous = layer?.palette?.hasPrevious === true ? 'a previous color scheme is available' : 'no previous color scheme is available'
-  return `Vibe Map palette toggled · latest layer now uses the ${mode === 'default' ? 'default module palette' : 'previous color scheme'}; ${previous}; active view ${payload.activeLayer}.`
+  return `Omphalos palette toggled · latest layer now uses the ${mode === 'default' ? 'default module palette' : 'previous color scheme'}; ${previous}; active view ${payload.activeLayer}.`
 }
 
-export function createVibeMapTool(service, ctx) {
+export function createOmphalosTool(service, ctx) {
   return {
-    name: 'vibe_map',
+    name: 'omphalos',
     description: toolDescription(),
     parameters: toolParameters(),
     output: {
@@ -405,10 +405,10 @@ export function createVibeMapTool(service, ctx) {
     },
     presentCall: args => {
       const action = isRecord(args) && args.action === 'inspect'
-        ? 'Inspect Vibe Map'
+        ? 'Inspect Omphalos'
         : isRecord(args) && args.action === 'toggle-palette'
-          ? 'Toggle Vibe Map palette'
-          : 'Update Vibe Map'
+          ? 'Toggle Omphalos palette'
+          : 'Update Omphalos'
       const actionKind = isRecord(args) && args.action === 'inspect' ? 'read' : 'edit'
       return {
         card: 'generic',
@@ -418,8 +418,8 @@ export function createVibeMapTool(service, ctx) {
       }
     },
     async execute(args, exec) {
-      if (!isRecord(args)) throw new Error('vibe_map expects an object')
-      if (exec.agent === undefined) throw new Error('vibe_map requires an Agent Session')
+      if (!isRecord(args)) throw new Error('omphalos expects an object')
+      if (exec.agent === undefined) throw new Error('omphalos requires an Agent Session')
       const sessionId = exec.agent.session.id
       if (ctx?.workingDirectory !== undefined) {
         const cwd = await ctx.workingDirectory.ensure(exec.agent, exec.signal)
@@ -456,5 +456,5 @@ export function createToolRegistration(service, ctx) {
     if (typeof sessionId !== 'string') return false
     return service.isAttached(sessionId)
   }
-  return { tool: createVibeMapTool(service, ctx), when }
+  return { tool: createOmphalosTool(service, ctx), when }
 }

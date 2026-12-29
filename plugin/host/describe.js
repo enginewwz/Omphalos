@@ -196,7 +196,7 @@ export async function generateScopeDescription({
     }],
     maxTokens: 800,
     temperature: 0.2,
-    purpose: 'vibe-map-description',
+    purpose: 'omphalos-description',
   })) {
     if (chunk?.type === 'text-delta' && typeof chunk.text === 'string') description += chunk.text
     if (chunk?.type === 'finish' && (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted')) {
@@ -207,7 +207,7 @@ export async function generateScopeDescription({
   const text = description.trim()
   if (text === '') throw new Error('the model returned an empty description')
   const note = text.slice(0, MAX_NOTE_LENGTH).trimEnd()
-  logger.info?.('vibe-map: generated description for %s (%s)', selector, prompt.label)
+  logger.info?.('omphalos: generated description for %s (%s)', selector, prompt.label)
   return service.apply(sessionId, {
     layer: inspector.state.activeLayer,
     patch: { notes: [{ path: selector.trim(), text: note }] },

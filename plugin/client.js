@@ -1,24 +1,24 @@
-// Browser half of Vibe Map: right-sidebar map tab, header action, and canvas renderer.
+// Browser half of Omphalos: right-sidebar map tab, header action, and canvas renderer.
 window.__ModuleLoader__.load({
-  id: 'dsh-vibe-map',
+  id: 'dsh-omphalos',
   factory(require) {
     const React = require('react')
     const { useEffect, useMemo, useRef, useState } = React
     const h = React.createElement
-    const NAMESPACE = 'vibeMap'
-    const API = '/vibe-map/api'
-    const TAB_ID = 'dsh-vibe-map'
-    const TAB_KIND = 'vibe-map'
+    const NAMESPACE = 'omphalos'
+    const API = '/omphalos/api'
+    const TAB_ID = 'dsh-omphalos'
+    const TAB_KIND = 'omphalos'
     const EMPHASIS_COLORS = { focus: '#22d3ee', related: '#a78bfa', context: '#f59e0b' }
 
     const DICT = {
       en: {
         'header': 'Map',
-        'header.tooltip': 'Open the Vibe Map for this session',
-        'tab.title': 'Vibe Map',
+        'header.tooltip': 'Open Omphalos for this session',
+        'tab.title': 'Omphalos',
         'guide.description': 'Session-scoped 2.5D code map',
         'loading': 'Loading map…',
-        'error.title': 'Vibe Map is unavailable',
+        'error.title': 'Omphalos is unavailable',
         'error.retry': 'Retry',
         'error.attach': 'Could not attach the map',
         'error.session': 'This tab has no session.',
@@ -135,7 +135,7 @@ window.__ModuleLoader__.load({
         'describe.tooltip': 'Use the session model to generate a description for the selected scope and save it as its note.',
         'describe.done': 'Description generated.',
         'chat.add': 'Add to chat',
-        'chat.tooltip': 'Insert this Vibe Map object as text into the main conversation input',
+        'chat.tooltip': 'Insert this Omphalos object as text into the main conversation input',
         'chat.added': 'Added to the conversation input',
         'chat.failed': 'Could not add the object to the conversation input',
         'chat.unavailable': 'The main conversation input is unavailable',
@@ -149,7 +149,7 @@ window.__ModuleLoader__.load({
         'kind.cluster': 'cluster',
         'kind.function': 'function',
         'kind.root': 'workspace',
-        'attach.title': 'Attach Vibe Map to this session',
+        'attach.title': 'Attach Omphalos to this session',
         'attach.body': 'The map is built from the session working directory. While attached, the model can annotate what matters and keep the map in step with edits.',
         'attach.action': 'Attach',
         'attach.note': 'The model can use the map tool in subsequent turns.',
@@ -164,11 +164,11 @@ window.__ModuleLoader__.load({
       },
       zh: {
         'header': '地图',
-        'header.tooltip': '打开当前会话的 Vibe Map',
-        'tab.title': 'Vibe Map',
+        'header.tooltip': '打开当前会话的 Omphalos',
+        'tab.title': 'Omphalos',
         'guide.description': '会话级 2.5D 代码地图',
         'loading': '正在加载地图…',
-        'error.title': 'Vibe Map 暂不可用',
+        'error.title': 'Omphalos 暂不可用',
         'error.retry': '重试',
         'error.attach': '无法启用地图',
         'error.session': '当前标签页没有会话。',
@@ -285,7 +285,7 @@ window.__ModuleLoader__.load({
         'describe.tooltip': '用当前会话模型为选中的范围生成描述，并保存为该块的附加信息。',
         'describe.done': '描述已生成。',
         'chat.add': '添加到对话',
-        'chat.tooltip': '把这个 Vibe Map 对象作为文字加入主对话输入框',
+        'chat.tooltip': '把这个 Omphalos 对象作为文字加入主对话输入框',
         'chat.added': '已加入主对话输入框',
         'chat.failed': '无法加入主对话输入框',
         'chat.unavailable': '当前主对话输入框不可用',
@@ -299,7 +299,7 @@ window.__ModuleLoader__.load({
         'kind.cluster': '聚类',
         'kind.function': '函数',
         'kind.root': '工作区',
-        'attach.title': '为当前会话启用 Vibe Map',
+        'attach.title': '为当前会话启用 Omphalos',
         'attach.body': '地图按会话工作目录构建。启用后，模型可以在后续对话中标注相关模块，并随代码改动更新视图。',
         'attach.action': '启用',
         'attach.note': '启用后，模型可在之后的对话中使用地图工具。',
@@ -315,7 +315,7 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-.vibemap-header-button {
+.omphalos-header-button {
   align-items: center;
   background: transparent;
   border: 0;
@@ -330,9 +330,9 @@ window.__ModuleLoader__.load({
   padding: 0 7px;
   white-space: nowrap;
 }
-.vibemap-header-button:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.vibemap-header-button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
-.vibemap-page {
+.omphalos-header-button:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.omphalos-header-button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
+.omphalos-page {
   background: var(--dsw-alias-bg-base);
   box-sizing: border-box;
   color: var(--dsw-alias-label-primary);
@@ -347,7 +347,7 @@ window.__ModuleLoader__.load({
   overflow: hidden;
   position: relative;
 }
-.vibemap-bar {
+.omphalos-bar {
   align-items: center;
   border-bottom: 0.5px solid var(--dsw-alias-border-l3);
   box-sizing: border-box;
@@ -358,15 +358,15 @@ window.__ModuleLoader__.load({
   min-width: 0;
   padding: 8px 10px;
 }
-.vibemap-bar-sub { gap: 4px 8px; }
-.vibemap-segment {
+.omphalos-bar-sub { gap: 4px 8px; }
+.omphalos-segment {
   background: var(--dsw-alias-bg-layer-2);
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: var(--dsw-radius-sm);
   display: inline-flex;
   padding: 2px;
 }
-.vibemap-segment-button {
+.omphalos-segment-button {
   appearance: none;
   background: transparent;
   border: 0;
@@ -378,13 +378,13 @@ window.__ModuleLoader__.load({
   line-height: 1.35;
   padding: 3px 8px;
 }
-.vibemap-segment-button[aria-pressed="true"] {
+.omphalos-segment-button[aria-pressed="true"] {
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
   box-shadow: var(--dsw-elevation-stroke, 0 0 0 0.5px var(--dsw-alias-border-l3));
 }
-.vibemap-segment-button[aria-disabled="true"] { cursor: default; opacity: 0.45; }
-.vibemap-btn {
+.omphalos-segment-button[aria-disabled="true"] { cursor: default; opacity: 0.45; }
+.omphalos-btn {
   appearance: none;
   background: transparent;
   border: 0.5px solid var(--dsw-alias-border-l3);
@@ -396,16 +396,16 @@ window.__ModuleLoader__.load({
   line-height: 1.35;
   padding: 3px 7px;
 }
-.vibemap-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.vibemap-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
-.vibemap-btn:focus-visible, .vibemap-segment-button:focus-visible, .vibemap-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
-.vibemap-btn:disabled { cursor: default; opacity: 0.45; }
-.vibemap-btn[aria-disabled="true"] { cursor: default; opacity: 0.45; }
-.vibemap-btn-quiet { border-color: transparent; }
-.vibemap-spacer { flex: 1 1 auto; min-width: 0; }
-.vibemap-summary { color: var(--dsw-alias-label-tertiary); display: flex; flex-wrap: wrap; font-size: 11px; gap: 3px 8px; min-width: 0; }
-.vibemap-summary strong { color: var(--dsw-alias-label-secondary); font-weight: 500; }
-.vibemap-select {
+.omphalos-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.omphalos-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.omphalos-btn:focus-visible, .omphalos-segment-button:focus-visible, .omphalos-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+.omphalos-btn:disabled { cursor: default; opacity: 0.45; }
+.omphalos-btn[aria-disabled="true"] { cursor: default; opacity: 0.45; }
+.omphalos-btn-quiet { border-color: transparent; }
+.omphalos-spacer { flex: 1 1 auto; min-width: 0; }
+.omphalos-summary { color: var(--dsw-alias-label-tertiary); display: flex; flex-wrap: wrap; font-size: 11px; gap: 3px 8px; min-width: 0; }
+.omphalos-summary strong { color: var(--dsw-alias-label-secondary); font-weight: 500; }
+.omphalos-select {
   appearance: auto;
   background: var(--dsw-alias-bg-layer-1);
   border: 0.5px solid var(--dsw-alias-border-l3);
@@ -415,8 +415,8 @@ window.__ModuleLoader__.load({
   font-size: 11px;
   padding: 2px 5px;
 }
-.vibemap-field { align-items: center; color: var(--dsw-alias-label-tertiary); display: inline-flex; font-size: 11px; gap: 4px; }
-.vibemap-canvas-wrap {
+.omphalos-field { align-items: center; color: var(--dsw-alias-label-tertiary); display: inline-flex; font-size: 11px; gap: 4px; }
+.omphalos-canvas-wrap {
   background: var(--dsw-alias-bg-base);
   flex: 1 1 auto;
   isolation: isolate;
@@ -425,11 +425,11 @@ window.__ModuleLoader__.load({
   overflow: hidden;
   position: relative;
 }
-.vibemap-map { color: var(--dsw-alias-label-primary); inset: 0; position: absolute; }
-.vibemap-canvas { cursor: grab; display: block; height: 100%; position: relative; touch-action: none; user-select: none; width: 100%; z-index: 1; }
-.vibemap-gl-canvas { display: block; height: 100%; inset: 0; pointer-events: none; position: absolute; width: 100%; z-index: 0; }
-.vibemap-canvas:active { cursor: grabbing; }
-.vibemap-legend {
+.omphalos-map { color: var(--dsw-alias-label-primary); inset: 0; position: absolute; }
+.omphalos-canvas { cursor: grab; display: block; height: 100%; position: relative; touch-action: none; user-select: none; width: 100%; z-index: 1; }
+.omphalos-gl-canvas { display: block; height: 100%; inset: 0; pointer-events: none; position: absolute; width: 100%; z-index: 0; }
+.omphalos-canvas:active { cursor: grabbing; }
+.omphalos-legend {
   background: var(--dsw-alias-bg-layer-1);
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: var(--dsw-radius-sm);
@@ -448,14 +448,14 @@ window.__ModuleLoader__.load({
   position: absolute;
   z-index: 2;
 }
-.vibemap-legend-row { align-items: center; display: flex; flex-wrap: wrap; gap: 4px 9px; }
-.vibemap-legend-label { color: var(--dsw-alias-label-tertiary); }
-.vibemap-swatch { border-radius: 2px; display: inline-block; height: 8px; margin-right: 3px; vertical-align: -1px; width: 8px; }
-.vibemap-mark-line { border-top: 2px solid currentColor; display: inline-block; height: 0; margin-right: 3px; vertical-align: middle; width: 12px; }
-.vibemap-mark-line-planned { border-top-style: dashed; }
-.vibemap-gradient { border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 3px; height: 6px; width: 84px; }
-.vibemap-view-actions { background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-sm); bottom: 10px; display: flex; gap: 2px; padding: 2px; position: absolute; right: 10px; z-index: 2; }
-.vibemap-tooltip {
+.omphalos-legend-row { align-items: center; display: flex; flex-wrap: wrap; gap: 4px 9px; }
+.omphalos-legend-label { color: var(--dsw-alias-label-tertiary); }
+.omphalos-swatch { border-radius: 2px; display: inline-block; height: 8px; margin-right: 3px; vertical-align: -1px; width: 8px; }
+.omphalos-mark-line { border-top: 2px solid currentColor; display: inline-block; height: 0; margin-right: 3px; vertical-align: middle; width: 12px; }
+.omphalos-mark-line-planned { border-top-style: dashed; }
+.omphalos-gradient { border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 3px; height: 6px; width: 84px; }
+.omphalos-view-actions { background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-sm); bottom: 10px; display: flex; gap: 2px; padding: 2px; position: absolute; right: 10px; z-index: 2; }
+.omphalos-tooltip {
   background: var(--dsw-alias-tooltip-bg);
   border-radius: var(--dsw-radius-sm);
   box-shadow: var(--dsw-elevation-soft);
@@ -468,9 +468,9 @@ window.__ModuleLoader__.load({
   position: absolute;
   z-index: 3;
 }
-.vibemap-tooltip-title { font-weight: 600; margin-bottom: 2px; }
-.vibemap-tooltip-line { opacity: 0.78; }
-.vibemap-empty {
+.omphalos-tooltip-title { font-weight: 600; margin-bottom: 2px; }
+.omphalos-tooltip-line { opacity: 0.78; }
+.omphalos-empty {
   align-items: center;
   color: var(--dsw-alias-label-tertiary);
   display: flex;
@@ -482,7 +482,7 @@ window.__ModuleLoader__.load({
   text-align: center;
   z-index: 1;
 }
-.vibemap-canvas-note {
+.omphalos-canvas-note {
   align-items: center;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-secondary);
@@ -494,7 +494,7 @@ window.__ModuleLoader__.load({
   text-align: center;
   z-index: 3;
 }
-.vibemap-footer {
+.omphalos-footer {
   border-top: 0.5px solid var(--dsw-alias-border-l3);
   box-sizing: border-box;
   display: flex;
@@ -506,17 +506,17 @@ window.__ModuleLoader__.load({
   overflow: auto;
   padding: 8px 10px;
 }
-.vibemap-footer-head { align-items: flex-start; display: flex; gap: 8px; min-width: 0; }
-.vibemap-footer-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
-.vibemap-footer-path { color: var(--dsw-alias-label-tertiary); font-size: 10px; overflow-wrap: anywhere; }
-.vibemap-footer-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
-.vibemap-meta { color: var(--dsw-alias-label-tertiary); display: flex; flex-wrap: wrap; gap: 3px 9px; font-size: 10px; }
-.vibemap-note { border-left: 2px solid var(--dsw-alias-border-l4); color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; padding-left: 8px; white-space: pre-wrap; }
-.vibemap-note-title { color: var(--dsw-alias-label-tertiary); font-size: 10px; margin-bottom: 2px; }
-.vibemap-hint { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
-.vibemap-hidden-head { align-items: center; color: var(--dsw-alias-label-tertiary); display: flex; font-size: 10px; gap: 4px; }
-.vibemap-hidden-list { display: flex; flex-wrap: wrap; gap: 4px; }
-.vibemap-chip {
+.omphalos-footer-head { align-items: flex-start; display: flex; gap: 8px; min-width: 0; }
+.omphalos-footer-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.omphalos-footer-path { color: var(--dsw-alias-label-tertiary); font-size: 10px; overflow-wrap: anywhere; }
+.omphalos-footer-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.omphalos-meta { color: var(--dsw-alias-label-tertiary); display: flex; flex-wrap: wrap; gap: 3px 9px; font-size: 10px; }
+.omphalos-note { border-left: 2px solid var(--dsw-alias-border-l4); color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; padding-left: 8px; white-space: pre-wrap; }
+.omphalos-note-title { color: var(--dsw-alias-label-tertiary); font-size: 10px; margin-bottom: 2px; }
+.omphalos-hint { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+.omphalos-hidden-head { align-items: center; color: var(--dsw-alias-label-tertiary); display: flex; font-size: 10px; gap: 4px; }
+.omphalos-hidden-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.omphalos-chip {
   appearance: none;
   background: transparent;
   border: 0.5px solid var(--dsw-alias-border-l3);
@@ -527,12 +527,12 @@ window.__ModuleLoader__.load({
   font-size: 10px;
   padding: 2px 7px;
 }
-.vibemap-chip:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.vibemap-message { border-bottom: 0.5px solid var(--dsw-alias-border-l3); font-size: 11px; overflow-wrap: anywhere; padding: 5px 10px; }
-.vibemap-message-row { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
-.vibemap-message-error { color: var(--dsw-alias-state-error-primary); }
-.vibemap-message-notice { color: var(--dsw-alias-label-secondary); }
-.vibemap-organize {
+.omphalos-chip:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.omphalos-message { border-bottom: 0.5px solid var(--dsw-alias-border-l3); font-size: 11px; overflow-wrap: anywhere; padding: 5px 10px; }
+.omphalos-message-row { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
+.omphalos-message-error { color: var(--dsw-alias-state-error-primary); }
+.omphalos-message-notice { color: var(--dsw-alias-label-secondary); }
+.omphalos-organize {
   align-items: center;
   background: var(--dsw-alias-bg-base);
   display: flex;
@@ -545,21 +545,21 @@ window.__ModuleLoader__.load({
   text-align: center;
   z-index: 2;
 }
-.vibemap-organize-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
-.vibemap-organize-detail { color: var(--dsw-alias-label-tertiary); max-width: 280px; }
-.vibemap-organize-spinner {
-  animation: vibemap-spin 0.9s linear infinite;
+.omphalos-organize-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
+.omphalos-organize-detail { color: var(--dsw-alias-label-tertiary); max-width: 280px; }
+.omphalos-organize-spinner {
+  animation: omphalos-spin 0.9s linear infinite;
   border: 2px solid var(--dsw-alias-border-l3);
   border-radius: 50%;
   border-top-color: var(--dsw-alias-brand-primary);
   height: 18px;
   width: 18px;
 }
-@keyframes vibemap-spin { to { transform: rotate(360deg); } }
+@keyframes omphalos-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .vibemap-organize-spinner { animation: none; }
+  .omphalos-organize-spinner { animation: none; }
 }
-.vibemap-state {
+.omphalos-state {
   align-items: center;
   color: var(--dsw-alias-label-tertiary);
   display: flex;
@@ -571,11 +571,11 @@ window.__ModuleLoader__.load({
   padding: 28px 20px;
   text-align: center;
 }
-.vibemap-state-title { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; }
-.vibemap-state-body { max-width: 340px; }
-.vibemap-state-note { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
-.vibemap-state-error { color: var(--dsw-alias-state-error-primary); max-width: 360px; overflow-wrap: anywhere; }
-.vibemap-primary {
+.omphalos-state-title { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; }
+.omphalos-state-body { max-width: 340px; }
+.omphalos-state-note { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+.omphalos-state-error { color: var(--dsw-alias-state-error-primary); max-width: 360px; overflow-wrap: anywhere; }
+.omphalos-primary {
   background: var(--dsw-alias-button-primary-fill);
   border: 0;
   border-radius: var(--dsw-radius-sm);
@@ -585,8 +585,8 @@ window.__ModuleLoader__.load({
   font-size: 12px;
   padding: 6px 12px;
 }
-.vibemap-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover); }
-.vibemap-primary:disabled { cursor: default; opacity: 0.5; }
+.omphalos-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover); }
+.omphalos-primary:disabled { cursor: default; opacity: 0.5; }
 `
 
     function api(path, options = {}) {
@@ -646,7 +646,7 @@ window.__ModuleLoader__.load({
     function mapReferenceText(node, t) {
       if (!node || typeof node.selector !== 'string' || node.selector === '') return ''
       const type = node.kind === 'group' ? 'module' : node.kind === 'dir' ? 'folder' : node.kind
-      return `[Vibe Map ${type} ${JSON.stringify(labelFor(node, t))} | selector: ${JSON.stringify(node.selector)}] `
+      return `[Omphalos ${type} ${JSON.stringify(labelFor(node, t))} | selector: ${JSON.stringify(node.selector)}] `
     }
 
     let colorProbeCanvas
@@ -1028,31 +1028,31 @@ window.__ModuleLoader__.load({
         const stops = Array.isArray(legend.stops) && legend.stops.length > 0
           ? legend.stops
           : [legend.low, legend.high]
-        items.push(h('div', { className: 'vibemap-legend-row', key: 'metric' },
-          h('span', { className: 'vibemap-legend-label' }, `${t('mapping.color')}: ${t('metric.' + legend.metric)}`),
+        items.push(h('div', { className: 'omphalos-legend-row', key: 'metric' },
+          h('span', { className: 'omphalos-legend-label' }, `${t('mapping.color')}: ${t('metric.' + legend.metric)}`),
           h('span', {
-            className: 'vibemap-gradient',
+            className: 'omphalos-gradient',
             style: { background: `linear-gradient(90deg, ${stops.join(', ')})` },
           }),
           h('span', null, `${formatCount(legend.min)}–${formatCount(legend.max)}`),
         ))
       } else {
-        items.push(h('div', { className: 'vibemap-legend-row', key: 'entries' },
-          h('span', { className: 'vibemap-legend-label' }, t('mapping.color')),
+        items.push(h('div', { className: 'omphalos-legend-row', key: 'entries' },
+          h('span', { className: 'omphalos-legend-label' }, t('mapping.color')),
           ...(legend.entries ?? []).map(entry => h('span', { key: entry.key },
-            h('span', { className: 'vibemap-swatch', style: { background: entry.color } }),
+            h('span', { className: 'omphalos-swatch', style: { background: entry.color } }),
             entry.key === 'other' ? t('group.other') : entry.label,
           )),
           legend.total > (legend.entries?.length ?? 0)
-            && h('span', { key: 'more', className: 'vibemap-legend-label' },
+            && h('span', { key: 'more', className: 'omphalos-legend-label' },
               t('legend.more', { count: legend.total - (legend.entries?.length ?? 0) })),
         ))
       }
       if (layer?.emphasis && Object.keys(layer.emphasis).length > 0) {
-        items.push(h('div', { className: 'vibemap-legend-row', key: 'emphasis' },
-          h('span', { className: 'vibemap-legend-label' }, t('legend.emphasis')),
-          h('span', null, h('span', { className: 'vibemap-swatch', style: { background: EMPHASIS_COLORS.focus } }), t('emphasis.focus')),
-          h('span', null, h('span', { className: 'vibemap-swatch', style: { background: EMPHASIS_COLORS.related } }), t('emphasis.related')),
+        items.push(h('div', { className: 'omphalos-legend-row', key: 'emphasis' },
+          h('span', { className: 'omphalos-legend-label' }, t('legend.emphasis')),
+          h('span', null, h('span', { className: 'omphalos-swatch', style: { background: EMPHASIS_COLORS.focus } }), t('emphasis.focus')),
+          h('span', null, h('span', { className: 'omphalos-swatch', style: { background: EMPHASIS_COLORS.related } }), t('emphasis.related')),
         ))
       }
       const markKinds = new Set(Object.values(layer?.marks ?? {}))
@@ -1063,7 +1063,7 @@ window.__ModuleLoader__.load({
         if (markKinds.has('planned')) {
           markItems.push(h('span', { key: 'planned' },
             h('span', {
-              className: 'vibemap-mark-line vibemap-mark-line-planned',
+              className: 'omphalos-mark-line omphalos-mark-line-planned',
               style: { color: plannedColor },
             }),
             t('mark.planned'),
@@ -1072,18 +1072,18 @@ window.__ModuleLoader__.load({
         if (markKinds.has('changed')) {
           markItems.push(h('span', { key: 'changed' },
             h('span', {
-              className: 'vibemap-mark-line',
+              className: 'omphalos-mark-line',
               style: { color: changedColor },
             }),
             t('mark.changed'),
           ))
         }
-        items.push(h('div', { className: 'vibemap-legend-row', key: 'marks' },
-          h('span', { className: 'vibemap-legend-label' }, t('legend.marks')),
+        items.push(h('div', { className: 'omphalos-legend-row', key: 'marks' },
+          h('span', { className: 'omphalos-legend-label' }, t('legend.marks')),
           ...markItems,
         ))
       }
-      return h('div', { className: 'vibemap-legend', 'aria-hidden': false }, items)
+      return h('div', { className: 'omphalos-legend', 'aria-hidden': false }, items)
     }
 
     function MapCanvas({
@@ -1192,7 +1192,7 @@ window.__ModuleLoader__.load({
           if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
             const message = gl.getShaderInfoLog(shader)
             gl.deleteShader(shader)
-            throw new Error(`Vibe Map WebGL shader failed: ${message}`)
+            throw new Error(`Omphalos WebGL shader failed: ${message}`)
           }
           return shader
         }
@@ -1221,7 +1221,7 @@ window.__ModuleLoader__.load({
         if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
           const message = gl.getProgramInfoLog(program)
           gl.deleteProgram(program)
-          throw new Error(`Vibe Map WebGL program failed: ${message}`)
+          throw new Error(`Omphalos WebGL program failed: ${message}`)
         }
         const buffer = gl.createBuffer()
         const lineBuffer = gl.createBuffer()
@@ -1832,19 +1832,19 @@ window.__ModuleLoader__.load({
         const left = pointer.x > size.w - 190 ? Math.max(8, pointer.x - 230) : pointer.x + 12
         const top = Math.min(pointer.y + 12, Math.max(8, size.h - 78))
         return h('div', {
-          className: 'vibemap-tooltip',
+          className: 'omphalos-tooltip',
           style: { left, top },
         },
-          h('div', { className: 'vibemap-tooltip-title' }, label),
-          lines.map((line, index) => h('div', { className: 'vibemap-tooltip-line', key: index }, line)),
+          h('div', { className: 'omphalos-tooltip-title' }, label),
+          lines.map((line, index) => h('div', { className: 'omphalos-tooltip-line', key: index }, line)),
         )
       })() : null
 
-      return h('div', { className: 'vibemap-map', ref: wrapRef },
-        h('canvas', { ref: glCanvasRef, className: 'vibemap-gl-canvas', 'aria-hidden': true }),
+      return h('div', { className: 'omphalos-map', ref: wrapRef },
+        h('canvas', { ref: glCanvasRef, className: 'omphalos-gl-canvas', 'aria-hidden': true }),
         h('canvas', {
           ref: canvasRef,
-          className: 'vibemap-canvas',
+          className: 'omphalos-canvas',
           role: 'img',
           'aria-label': t('canvas.aria'),
           onPointerDown,
@@ -1854,19 +1854,19 @@ window.__ModuleLoader__.load({
           onPointerLeave,
         }),
         tooltip,
-        glUnavailable && h('div', { className: 'vibemap-canvas-note', role: 'status' }, t('webgl.unavailable')),
+        glUnavailable && h('div', { className: 'omphalos-canvas-note', role: 'status' }, t('webgl.unavailable')),
         h(Legend, { payload, t }),
-        h('div', { className: 'vibemap-view-actions' },
+        h('div', { className: 'omphalos-view-actions' },
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             title: t('top.tooltip'),
             'aria-pressed': topView,
             onClick: toggleTopView,
           }, t('top')),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             title: t(locked ? 'lock.tooltip.on' : 'lock.tooltip.off'),
             'aria-pressed': locked === true,
             disabled: lockDisabled === true,
@@ -1874,14 +1874,14 @@ window.__ModuleLoader__.load({
           }, t(locked ? 'lock.on' : 'lock.off')),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             title: t('drag.tooltip'),
             'aria-pressed': dragMode === 'rotate',
             onClick: toggleDragMode,
           }, t(dragMode === 'rotate' ? 'drag.rotate' : 'drag.pan')),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             title: t('fit.tooltip'),
             onClick: fit,
           }, t('fit')),
@@ -1889,7 +1889,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function VibeMapBody(props) {
+    function OmphalosBody(props) {
       const {
         sessionId, t, getLocale, inputActions, focusComposer,
       } = props
@@ -2266,7 +2266,7 @@ window.__ModuleLoader__.load({
       function renderMessage() {
         if (!error && !notice) return null
         return h('div', {
-          className: `vibemap-message ${error ? 'vibemap-message-error' : 'vibemap-message-notice'}`,
+          className: `omphalos-message ${error ? 'omphalos-message-error' : 'omphalos-message-notice'}`,
           role: error ? 'alert' : 'status',
         }, error || notice)
       }
@@ -2274,19 +2274,19 @@ window.__ModuleLoader__.load({
       function renderOrganizationFailure() {
         if (activeLayer !== 'latest' || data?.organization?.status !== 'failed') return null
         return h('div', {
-          className: 'vibemap-message vibemap-message-error',
+          className: 'omphalos-message omphalos-message-error',
           role: 'alert',
         },
-          h('div', { className: 'vibemap-message-row' },
+          h('div', { className: 'omphalos-message-row' },
             h('span', null, t('organize.failed')),
             h('button', {
               type: 'button',
-              className: 'vibemap-btn',
+              className: 'omphalos-btn',
               disabled: busy,
               onClick: organizeMap,
             }, t('organize.retry')),
           ),
-          data.organization.error && h('div', { className: 'vibemap-hint' }, String(data.organization.error)),
+          data.organization.error && h('div', { className: 'omphalos-hint' }, String(data.organization.error)),
         )
       }
 
@@ -2301,34 +2301,34 @@ window.__ModuleLoader__.load({
           }
         }
         return h('div', {
-          className: 'vibemap-message vibemap-message-notice',
+          className: 'omphalos-message omphalos-message-notice',
           role: 'status',
         }, t(time === '' ? 'archive.readonly' : 'archive.readonly.saved', { time }))
       }
 
       if (!sessionId) {
-        return h('div', { className: 'vibemap-page' },
-          h('div', { className: 'vibemap-state' },
-            h('div', { className: 'vibemap-state-title' }, t('error.title')),
-            h('div', { className: 'vibemap-state-error' }, t('error.session')),
+        return h('div', { className: 'omphalos-page' },
+          h('div', { className: 'omphalos-state' },
+            h('div', { className: 'omphalos-state-title' }, t('error.title')),
+            h('div', { className: 'omphalos-state-error' }, t('error.session')),
           ),
         )
       }
 
       if (loading && data === null) {
-        return h('div', { className: 'vibemap-page' },
-          h('div', { className: 'vibemap-state' }, h('div', null, t('loading'))),
+        return h('div', { className: 'omphalos-page' },
+          h('div', { className: 'omphalos-state' }, h('div', null, t('loading'))),
         )
       }
 
       if (data === null) {
-        return h('div', { className: 'vibemap-page' },
-          h('div', { className: 'vibemap-state' },
-            h('div', { className: 'vibemap-state-title' }, t('error.title')),
-            error && h('div', { className: 'vibemap-state-error' }, error),
+        return h('div', { className: 'omphalos-page' },
+          h('div', { className: 'omphalos-state' },
+            h('div', { className: 'omphalos-state-title' }, t('error.title')),
+            error && h('div', { className: 'omphalos-state-error' }, error),
             h('button', {
               type: 'button',
-              className: 'vibemap-primary',
+              className: 'omphalos-primary',
               onClick: () => setRetryToken(value => value + 1),
             }, t('error.retry')),
           ),
@@ -2336,19 +2336,19 @@ window.__ModuleLoader__.load({
       }
 
       if (data.attached !== true) {
-        return h('div', { className: 'vibemap-page' },
+        return h('div', { className: 'omphalos-page' },
           renderMessage(),
-          h('div', { className: 'vibemap-state' },
-            h('div', { className: 'vibemap-state-title' }, t('attach.title')),
-            h('div', { className: 'vibemap-state-body' }, t('attach.body')),
-            h('div', { className: 'vibemap-state-note' }, t('attach.note')),
+          h('div', { className: 'omphalos-state' },
+            h('div', { className: 'omphalos-state-title' }, t('attach.title')),
+            h('div', { className: 'omphalos-state-body' }, t('attach.body')),
+            h('div', { className: 'omphalos-state-note' }, t('attach.note')),
             h('button', {
               type: 'button',
-              className: 'vibemap-primary',
+              className: 'omphalos-primary',
               disabled: busy,
               onClick: attachMap,
             }, busy ? t('loading') : t('attach.action')),
-            error && h('div', { className: 'vibemap-state-error' }, error),
+            error && h('div', { className: 'omphalos-state-error' }, error),
           ),
         )
       }
@@ -2421,13 +2421,13 @@ window.__ModuleLoader__.load({
       const locked = layer.locked === true
       const lockDisabled = busy || organizationWorking || readOnlyArchive
 
-      return h('div', { className: 'vibemap-page' },
-        h('div', { className: 'vibemap-bar' },
-          h('div', { className: 'vibemap-segment', role: 'group', 'aria-label': t('layer.label') },
+      return h('div', { className: 'omphalos-page' },
+        h('div', { className: 'omphalos-bar' },
+          h('div', { className: 'omphalos-segment', role: 'group', 'aria-label': t('layer.label') },
             ['latest', 'archive'].map(name => h('button', {
               key: name,
               type: 'button',
-              className: 'vibemap-segment-button',
+              className: 'omphalos-segment-button',
               'aria-pressed': activeLayer === name,
               disabled: busy,
               'aria-disabled': name === 'archive' && data.hasArchive !== true ? 'true' : undefined,
@@ -2441,37 +2441,37 @@ window.__ModuleLoader__.load({
           ),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             disabled: busy || organizationWorking || readOnlyArchive,
             title: t(readOnlyArchive ? 'save.readonly.tooltip' : 'save.tooltip'),
             onClick: saveToArchive,
           }, t('save')),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             disabled: busy || organizationWorking,
             'aria-disabled': data.hasArchive !== true ? 'true' : undefined,
             title: t(data.hasArchive === true ? 'restore.tooltip' : 'archive.none.tooltip'),
             onClick: restoreFromArchive,
           }, t('restore')),
-          h('span', { className: 'vibemap-spacer' }),
+          h('span', { className: 'omphalos-spacer' }),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             disabled: busy,
             title: t('refresh.tooltip'),
             onClick: refreshMap,
           }, t('refresh')),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             disabled: busy,
             title: t('detach.tooltip'),
             onClick: detachMap,
           }, t('detach')),
         ),
-        h('div', { className: 'vibemap-bar vibemap-bar-sub' },
-          h('div', { className: 'vibemap-summary' },
+        h('div', { className: 'omphalos-bar omphalos-bar-sub' },
+          h('div', { className: 'omphalos-summary' },
             h('span', null, h('strong', null, t('mapping.area')), ' ', t(`metric.${layer.mapping.area}`)),
             h('span', null, h('strong', null, t('mapping.height')), ' ', t(`metric.${layer.mapping.height}`)),
             h('span', null, h('strong', null, t('mapping.color')), ' ', t(`metric.${layer.mapping.color}`)),
@@ -2482,7 +2482,7 @@ window.__ModuleLoader__.load({
           ),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             disabled: busy || organizationWorking || readOnlyArchive,
             title: t(readOnlyArchive ? 'archive.readonly' : 'documents.tooltip'),
             'aria-pressed': hideDocuments,
@@ -2490,7 +2490,7 @@ window.__ModuleLoader__.load({
           }, t(hideDocuments ? 'documents.show' : 'documents.hide')),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             disabled: busy || organizationWorking || readOnlyArchive,
             'aria-disabled': paletteDisabled ? 'true' : undefined,
             title: t(readOnlyArchive ? 'archive.readonly' : paletteTooltipKey),
@@ -2500,14 +2500,14 @@ window.__ModuleLoader__.load({
             && data.organization?.status !== 'failed' && data.organization?.status !== 'working'
             && h('button', {
               type: 'button',
-              className: 'vibemap-btn',
+              className: 'omphalos-btn',
               disabled: busy,
               title: t('organize.repartition.tooltip'),
               onClick: repartitionModules,
             }, t('organize.repartition')),
           h('button', {
             type: 'button',
-            className: 'vibemap-btn',
+            className: 'omphalos-btn',
             disabled: busy || organizationWorking || readOnlyArchive || !clusteringAvailable,
             title: t(!clusteringAvailable
               ? 'cluster.unavailable'
@@ -2515,10 +2515,10 @@ window.__ModuleLoader__.load({
             'aria-pressed': clusteringEnabled,
             onClick: toggleClustering,
           }, t('cluster.toggle')),
-          clusteringEnabled && h('label', { className: 'vibemap-field' },
+          clusteringEnabled && h('label', { className: 'omphalos-field' },
             h('span', null, t('cluster.active')),
             h('select', {
-              className: 'vibemap-select',
+              className: 'omphalos-select',
               value: clusterSelectValue,
               disabled: busy || organizationWorking || readOnlyArchive,
               onChange: event => setClusterActive(event.target.value),
@@ -2527,16 +2527,16 @@ window.__ModuleLoader__.load({
               ...renderedClusterParts.map(part => h('option', { key: part.id, value: part.id }, part.label)),
             ),
           ),
-          h('span', { className: 'vibemap-spacer' }),
+          h('span', { className: 'omphalos-spacer' }),
           h('div', {
-            className: 'vibemap-segment',
+            className: 'omphalos-segment',
             role: 'group',
             'aria-label': t('level.label'),
           },
             ['module', 'file', 'function'].map(level => h('button', {
               key: level,
               type: 'button',
-              className: 'vibemap-segment-button',
+              className: 'omphalos-segment-button',
               'aria-pressed': layer.viewLevel === level,
               disabled: busy || organizationWorking || readOnlyArchive,
               title: t('level.tooltip'),
@@ -2547,12 +2547,12 @@ window.__ModuleLoader__.load({
         renderArchiveNotice(),
         renderOrganizationFailure(),
         renderMessage(),
-        h('div', { className: 'vibemap-canvas-wrap' },
+        h('div', { className: 'omphalos-canvas-wrap' },
           showOrganizeOverlay
-            ? h('div', { className: 'vibemap-organize', role: 'status' },
-              h('div', { className: 'vibemap-organize-spinner', 'aria-hidden': true }),
-              h('div', { className: 'vibemap-organize-title' }, t('organize.working')),
-              h('div', { className: 'vibemap-organize-detail' }, t('organize.working.detail')),
+            ? h('div', { className: 'omphalos-organize', role: 'status' },
+              h('div', { className: 'omphalos-organize-spinner', 'aria-hidden': true }),
+              h('div', { className: 'omphalos-organize-title' }, t('organize.working')),
+              h('div', { className: 'omphalos-organize-detail' }, t('organize.working.detail')),
             )
             : h(MapCanvas, {
               key: sessionId,
@@ -2566,27 +2566,27 @@ window.__ModuleLoader__.load({
               otherLabel,
               onActivate: toggleNode,
             }),
-          !hasChildren && !showOrganizeOverlay && h('div', { className: 'vibemap-empty' }, t('empty.noFiles')),
+          !hasChildren && !showOrganizeOverlay && h('div', { className: 'omphalos-empty' }, t('empty.noFiles')),
         ),
-        h('div', { className: 'vibemap-footer' },
+        h('div', { className: 'omphalos-footer' },
           selectedNode
             ? h(React.Fragment, null,
-              h('div', { className: 'vibemap-footer-head' },
+              h('div', { className: 'omphalos-footer-head' },
                 h('div', null,
-                  h('div', { className: 'vibemap-footer-title' }, labelFor(selectedNode, t)),
-                  h('div', { className: 'vibemap-footer-path' }, selectedNode.selector),
+                  h('div', { className: 'omphalos-footer-title' }, labelFor(selectedNode, t)),
+                  h('div', { className: 'omphalos-footer-path' }, selectedNode.selector),
                 ),
-                h('div', { className: 'vibemap-footer-actions' },
+                h('div', { className: 'omphalos-footer-actions' },
                   h('button', {
                     type: 'button',
-                    className: 'vibemap-btn',
+                    className: 'omphalos-btn',
                     disabled: inputActions === undefined || organizationWorking,
                     title: t('chat.tooltip'),
                     onClick: addSelectedToChat,
                   }, t('chat.add')),
                   (isFolder || showFileToggle) && h('button', {
                     type: 'button',
-                    className: 'vibemap-btn',
+                    className: 'omphalos-btn',
                     disabled: busy || organizationWorking || readOnlyArchive || locked,
                     onClick: toggleSelected,
                   }, isFolder
@@ -2594,7 +2594,7 @@ window.__ModuleLoader__.load({
                     : t(functionsOpen ? 'detail.hideFunctions' : 'detail.showFunctions')),
                   isCluster && h('button', {
                     type: 'button',
-                    className: 'vibemap-btn',
+                    className: 'omphalos-btn',
                     disabled: busy || organizationWorking || readOnlyArchive,
                     onClick: () => applyPatch({
                       clustering: {
@@ -2604,39 +2604,39 @@ window.__ModuleLoader__.load({
                   }, t(clustering.active === selectedNode.clusterId ? 'cluster.showAll' : 'cluster.focus')),
                   !isCluster && h('button', {
                     type: 'button',
-                    className: 'vibemap-btn',
+                    className: 'omphalos-btn',
                     disabled: busy || organizationWorking || readOnlyArchive,
                     title: t('describe.tooltip'),
                     onClick: generateDescription,
                   }, describing ? t('describe.working') : selectedNode.note ? t('describe.regenerate') : t('describe.action')),
                   !isCluster && h('button', {
                     type: 'button',
-                    className: 'vibemap-btn',
+                    className: 'omphalos-btn',
                     disabled: busy || organizationWorking || readOnlyArchive,
                     onClick: () => hideNode(selectedNode),
                   }, t('detail.hide')),
                 ),
               ),
-              h('div', { className: 'vibemap-meta' }, ...selectedMeta.map((entry, index) => h('span', { key: index }, entry))),
-              selectedNode.note && h('div', { className: 'vibemap-note' },
-                h('div', { className: 'vibemap-note-title' }, t('detail.note')),
+              h('div', { className: 'omphalos-meta' }, ...selectedMeta.map((entry, index) => h('span', { key: index }, entry))),
+              selectedNode.note && h('div', { className: 'omphalos-note' },
+                h('div', { className: 'omphalos-note-title' }, t('detail.note')),
                 h('div', null, selectedNode.note),
               ),
-              selectedNode.kind === 'file' && layer.granularity === 'file' && h('div', { className: 'vibemap-hint' }, t('detail.functionHint')),
+              selectedNode.kind === 'file' && layer.granularity === 'file' && h('div', { className: 'omphalos-hint' }, t('detail.functionHint')),
               selectedNode.kind === 'file' && functionsOpen && selectedNode.children.length === 0
-                && h('div', { className: 'vibemap-hint' }, t('detail.noFunctions')),
+                && h('div', { className: 'omphalos-hint' }, t('detail.noFunctions')),
               selectedNode.kind === 'group' && selectedNode.isModuleLeaf && folderCollapsed
-                && h('div', { className: 'vibemap-hint' }, t('detail.moduleHint')),
-              isCluster && h('div', { className: 'vibemap-hint' }, t('detail.clusterHint')),
+                && h('div', { className: 'omphalos-hint' }, t('detail.moduleHint')),
+              isCluster && h('div', { className: 'omphalos-hint' }, t('detail.clusterHint')),
             )
-            : h('div', { className: 'vibemap-hint' }, t('detail.hint')),
+            : h('div', { className: 'omphalos-hint' }, t('detail.hint')),
           hiddenItems.length > 0 && h(React.Fragment, null,
-            h('div', { className: 'vibemap-hidden-head' }, t('hidden.title', { count: hiddenItems.length })),
-            h('div', { className: 'vibemap-hidden-list' },
+            h('div', { className: 'omphalos-hidden-head' }, t('hidden.title', { count: hiddenItems.length })),
+            h('div', { className: 'omphalos-hidden-list' },
               ...hiddenItems.map(item => h('button', {
                 key: item.selector,
                 type: 'button',
-                className: 'vibemap-chip',
+                className: 'omphalos-chip',
                 disabled: busy || organizationWorking || readOnlyArchive,
                 title: `${t('hidden.show')}: ${item.selector}`,
                 onClick: () => restoreHidden(item.selector),
@@ -2647,7 +2647,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function VibeMapIcon({ size = 16 }) {
+    function OmphalosIcon({ size = 16 }) {
       return h('svg', {
         width: size,
         height: size,
@@ -2671,12 +2671,12 @@ window.__ModuleLoader__.load({
     function HeaderAction({ open, t }) {
       return h('button', {
         type: 'button',
-        className: 'vibemap-header-button',
+        className: 'omphalos-header-button',
         title: t('header.tooltip'),
         'aria-label': t('header.tooltip'),
         onClick: open,
       },
-        h(VibeMapIcon, { size: 14 }),
+        h(OmphalosIcon, { size: 14 }),
         t('header'),
       )
     }
@@ -2684,18 +2684,18 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       const t = ctx.locale.bind(NAMESPACE)
 
-      ctx.effect(() => ctx.locale.register(NAMESPACE, DICT), 'vibe-map: locale')
+      ctx.effect(() => ctx.locale.register(NAMESPACE, DICT), 'omphalos: locale')
 
       ctx.effect(() => {
-        const previous = document.getElementById('dsh-vibe-map-style')
+        const previous = document.getElementById('dsh-omphalos-style')
         if (previous) previous.remove()
         const style = document.createElement('style')
-        style.id = 'dsh-vibe-map-style'
-        style.dataset.plugin = 'dsh-vibe-map'
+        style.id = 'dsh-omphalos-style'
+        style.dataset.plugin = 'dsh-omphalos'
         style.textContent = CSS
         document.head.appendChild(style)
         return () => style.remove()
-      }, 'vibe-map: styles')
+      }, 'omphalos: styles')
 
       ctx.effect(() => ctx.sidebarRightTabs.register({
         id: TAB_ID,
@@ -2706,9 +2706,9 @@ window.__ModuleLoader__.load({
           order: 35,
           title: () => t('tab.title'),
           description: () => t('guide.description'),
-          icon: VibeMapIcon,
+          icon: OmphalosIcon,
         }],
-      }), 'vibe-map: tab type')
+      }), 'omphalos: tab type')
 
       ctx.effect(() => ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
         name: 'conversation.session.header.actions',
@@ -2716,7 +2716,7 @@ window.__ModuleLoader__.load({
         order: 15,
         locale: NAMESPACE,
         inject: () => ({ open: () => ctx.sidebarRight.openTab(TAB_KIND) }),
-      }, HeaderAction)), 'vibe-map: header action')
+      }, HeaderAction)), 'omphalos: header action')
 
       let focusComposer = null
       ctx.inject(['conversation', 'sessions'], scope => {
@@ -2733,7 +2733,7 @@ window.__ModuleLoader__.load({
         focusComposer = focus
         scope.effect?.(() => () => {
           if (focusComposer === focus) focusComposer = null
-        }, 'vibe-map: composer focus')
+        }, 'omphalos: composer focus')
       })
 
       ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
@@ -2744,7 +2744,7 @@ window.__ModuleLoader__.load({
           getLocale: () => ctx.locale.getLocale().active,
           focusComposer: sessionId => focusComposer !== null && focusComposer(sessionId),
         }),
-      }, VibeMapBody)), 'vibe-map: tab body')
+      }, OmphalosBody)), 'omphalos: tab body')
     }
 
     return {

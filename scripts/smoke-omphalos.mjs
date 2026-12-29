@@ -138,8 +138,8 @@ applyPatch(state, 'latest', {
     active: null,
     parts: [
       { id: 'implementation', label: 'Implementation', paths: ['plugin/client.js', 'plugin/host', 'plugin/locale', 'plugin/index.js', 'plugin/icon.svg'] },
-      { id: 'testing', label: 'Testing', paths: ['scripts/smoke-vibemap.mjs'] },
-      { id: 'tooling', label: 'Tooling', paths: ['scripts/seed-session.sh', 'scripts/dsh-vibemap.sh', 'plugin/package.json', 'plugin/cordis.patch.yml', '.gitignore'] },
+      { id: 'testing', label: 'Testing', paths: ['scripts/smoke-omphalos.mjs'] },
+      { id: 'tooling', label: 'Tooling', paths: ['scripts/seed-session.sh', 'scripts/dsh-omphalos.sh', 'plugin/package.json', 'plugin/cordis.patch.yml', '.gitignore'] },
     ],
   },
 })
@@ -277,13 +277,13 @@ const streamedOrganization = await generateOrganization({
   },
   logger: { info() {} },
 })
-assert.equal(organizationRequest.purpose, 'vibe-map-organization')
+assert.equal(organizationRequest.purpose, 'omphalos-organization')
 assert.equal(organizationRequest.messages[0].content[0].text.includes('Directories'), true)
 assert.equal(streamedOrganization.modules.length, 2)
 assert.equal(streamedOrganization.modules[0].importance, 0.9)
 console.log('organization model stream parsing ok')
 
-const home = await mkdtemp(join(tmpdir(), 'vibemap-smoke-'))
+const home = await mkdtemp(join(tmpdir(), 'omphalos-smoke-'))
 try {
   const sessionQuery = {
     async readSession() {
@@ -320,7 +320,7 @@ try {
   assert.equal(current.layer.grouping.mode, 'groups')
   assert.ok(current.layer.collapsed.length > 0)
   assert.equal(current.organization.source, 'model')
-  await access(join(home, 'vibe-map', 'repos'))
+  await access(join(home, 'omphalos', 'repos'))
   console.log('service organization and cache write ok')
 
   let secondCalls = 0
@@ -372,7 +372,7 @@ try {
   await rm(home, { recursive: true, force: true })
 }
 
-const failureHome = await mkdtemp(join(tmpdir(), 'vibemap-smoke-failure-'))
+const failureHome = await mkdtemp(join(tmpdir(), 'omphalos-smoke-failure-'))
 try {
   const sessionQuery = {
     async readSession() {

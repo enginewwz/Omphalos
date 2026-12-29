@@ -1,21 +1,21 @@
-# Vibe Map
+# Omphalos
 
-Vibe Map 是附着在 DeepSeek Harness 会话上的 2.5D 代码地图。它只在对话旁边增加一个地图视图，不新开对话窗口。地图按当前会话的工作目录构建，并由对话本身维护。
+Omphalos 是附着在 DeepSeek Harness 会话上的 2.5D 代码地图。它只在对话旁边增加一个地图视图，不新开对话窗口。地图按当前会话的工作目录构建，并由对话本身维护。
 
 ## 使用
 
-1. 点击会话头部的**地图**，或从右侧栏引导页选择 **Vibe Map**。
+1. 点击会话头部的**地图**，或从右侧栏引导页选择 **Omphalos**。
 2. 第一次打开会为当前 session 启用地图并扫描工作目录，同时调用当前会话模型把项目划分为模块；结果按仓库缓存。模型不可用或失败时，地图先回退到目录视图，界面提供重试。
-3. 地图启用后，模型可以使用 `vibe_map` 工具；该工具在后续 turn 中按会话生效。
+3. 地图启用后，模型可以使用 `omphalos` 工具；该工具在后续 turn 中按会话生效。
 4. 关闭标签页不会脱离。点击**脱离**会停止模型更新，但保留地图状态。
 
 ## 添加到对话
 
-选中任意模块、文件、函数、目录或聚类后，页脚会出现**添加到对话**按钮。它把类似 `[Vibe Map module "Client UI" | selector: "group:client_ui"]` 的纯文本追加到当前会话主对话输入框的当前光标/选区后（保留已有文本），并聚焦输入框。类型和 selector 让 agent 知道用户指的是模块、文件、函数、目录还是聚类；引用不会自动发送，用户可以在后面继续输入问题。
+选中任意模块、文件、函数、目录或聚类后，页脚会出现**添加到对话**按钮。它把类似 `[Omphalos module "Client UI" | selector: "group:client_ui"]` 的纯文本追加到当前会话主对话输入框的当前光标/选区后（保留已有文本），并聚焦输入框。类型和 selector 让 agent 知道用户指的是模块、文件、函数、目录还是聚类；引用不会自动发送，用户可以在后面继续输入问题。
 
 ## 最新与存档
 
-- **最新（Latest）**：模型持续更新的图层。`vibe_map` 工具只写这一层。
+- **最新（Latest）**：模型持续更新的图层。`omphalos` 工具只写这一层。
 - **存档（Archive）**：用户创建的快照，只读。第一次保存之前不存在。查看存档时，展开、隐藏、改色、聚类、生成描述等编辑操作会被禁用。
 - 工具栏可切换查看最新或存档。
 - **保存最新到存档**用最新覆盖存档；**恢复存档到最新**用存档覆盖最新，并在恢复后显示最新。两者都不做合并，覆盖前会二次确认；界面显示存档保存时间。
@@ -47,7 +47,7 @@ Vibe Map 是附着在 DeepSeek Harness 会话上的 2.5D 代码地图。它只�
 - 当用户询问项目问题时，agent 默认给相关模块打 `scores` 并设置 `mapping.color = "score"`，地图变为相关度渐变。`settings.relevanceColoring: false` 可关闭。
 - 当 agent 准备修改文件时，先用 `marks` 的 `planned` 标记预期修改的选择器；修改后把这些标记切换为 `changed`。默认颜色为琥珀/绿色，可用 `settings.plannedColor` / `settings.changedColor` 修改，`settings.changeHighlighting: false` 可关闭。折叠模块会从子文件回传高亮和相关度。
 - 首次划分最多 16 个叶子模块只约束启动时。之后用户可以让 agent 用不同粒度或更多子模块重新设置 `grouping`；上限不再适用。
-- `vibe_map` 的工具动作包括 `inspect`、`update`（只写 latest）和 `toggle-palette`。`grouping.groups` 是扁平列表，`parent` 指向父模块 id；叶子模块包含路径前缀，父模块不包含路径。
+- `omphalos` 的工具动作包括 `inspect`、`update`（只写 latest）和 `toggle-palette`。`grouping.groups` 是扁平列表，`parent` 指向父模块 id；叶子模块包含路径前缀，父模块不包含路径。
 - 用户明确要求某个颜色或高度时，agent 用 `style` 写入精确值；普通强调使用 `emphasis`；附加信息使用 `notes`。
 - `settings` 控制上述自动行为；用户可以让 agent 关闭或改颜色。`clustering` 控制实验性聚类。
 
@@ -56,13 +56,13 @@ Vibe Map 是附着在 DeepSeek Harness 会话上的 2.5D 代码地图。它只�
 每个会话的状态保存在：
 
 ```text
-$DSH_HOME/vibe-map/sessions/<sessionId>.json
+$DSH_HOME/omphalos/sessions/<sessionId>.json
 ```
 
 仓库级首次划分缓存保存在：
 
 ```text
-$DSH_HOME/vibe-map/repos/<hash>.json
+$DSH_HOME/omphalos/repos/<hash>.json
 ```
 
 两者都是普通 JSON，可以直接查看或手工修改；界面会轮询宿主并反映变更。模型工具、界面按钮和手工编辑最终操作同一份会话状态。状态包括：

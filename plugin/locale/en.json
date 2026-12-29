@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Vibe Map",
+    "title": "Omphalos",
     "description": "A session-scoped 2.5D code map that organizes the project into model-chosen modules, with importance-based height, git churn and relevance gradients, planned/changed edit highlights, a user-controlled archive, and an experimental cluster view.",
     "detail": "docs/DETAIL.md"
   }

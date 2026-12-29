@@ -143,7 +143,7 @@ export class MapService {
   }
 
   stateDir() {
-    return join(this.home, 'vibe-map', 'sessions')
+    return join(this.home, 'omphalos', 'sessions')
   }
 
   stateFile(sessionId) {
@@ -153,7 +153,7 @@ export class MapService {
 
   repoCacheFile(cwd) {
     const key = createHash('sha1').update(cwd).digest('hex').slice(0, 24)
-    return join(this.home, 'vibe-map', 'repos', `${key}.json`)
+    return join(this.home, 'omphalos', 'repos', `${key}.json`)
   }
 
   async readRepoOrganization(cwd) {
@@ -161,7 +161,7 @@ export class MapService {
     try {
       raw = await readJsonFile(this.repoCacheFile(cwd))
     } catch (error) {
-      this.logger.warn?.('vibe-map: ignored an unreadable repository organization cache: %s', error instanceof Error ? error.message : String(error))
+      this.logger.warn?.('omphalos: ignored an unreadable repository organization cache: %s', error instanceof Error ? error.message : String(error))
       return undefined
     }
     if (raw === undefined || !isRecord(raw)) return undefined
@@ -320,7 +320,7 @@ export class MapService {
           applyPatch(state, 'latest', { mapping })
         }
       } catch (cause) {
-        this.logger.warn?.('vibe-map: failed to apply fallback mapping: %s', cause instanceof Error ? cause.message : String(cause))
+        this.logger.warn?.('omphalos: failed to apply fallback mapping: %s', cause instanceof Error ? cause.message : String(cause))
       }
     }
     state.organization = {
@@ -355,7 +355,7 @@ export class MapService {
           Object.assign(state, preview)
           return 'applied'
         } catch (error) {
-          this.logger.warn?.('vibe-map: ignored an unusable repository organization cache: %s', error instanceof Error ? error.message : String(error))
+          this.logger.warn?.('omphalos: ignored an unusable repository organization cache: %s', error instanceof Error ? error.message : String(error))
         }
       }
     }
@@ -387,7 +387,7 @@ export class MapService {
         try {
           await this.writeRepoOrganization(base.cwd, data)
         } catch (error) {
-          this.logger.warn?.('vibe-map: could not cache repository organization: %s', error instanceof Error ? error.message : String(error))
+          this.logger.warn?.('omphalos: could not cache repository organization: %s', error instanceof Error ? error.message : String(error))
         }
         return data
       })()
@@ -464,7 +464,7 @@ export class MapService {
       const plan = await this.prepareOrganizationLocked(sessionId, state, base)
       if (plan === 'start') this.scheduleModelOrganization(sessionId, base)
       await this.saveState(state)
-      if (fresh) this.logger.info?.('vibe-map: attached %s (%s)', sessionId, currentCwd)
+      if (fresh) this.logger.info?.('omphalos: attached %s (%s)', sessionId, currentCwd)
       return this.buildPayload(state, base, state.activeLayer)
     })
   }
@@ -703,7 +703,7 @@ export class MapService {
         if (plan === 'start') this.scheduleModelOrganization(sessionId, base)
         await this.saveState(state)
       } catch (error) {
-        this.logger.warn?.('vibe-map: could not organize the new working directory: %s', error instanceof Error ? error.message : String(error))
+        this.logger.warn?.('omphalos: could not organize the new working directory: %s', error instanceof Error ? error.message : String(error))
       }
     })
   }

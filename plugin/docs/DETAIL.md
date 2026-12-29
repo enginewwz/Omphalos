@@ -1,21 +1,21 @@
-# Vibe Map
+# Omphalos
 
-Vibe Map is a session-scoped 2.5D code map for DeepSeek Harness. It adds a map view beside the conversation; it does not open another chat. The map is built from the session's working directory and is intended to be maintained by the conversation itself.
+Omphalos is a session-scoped 2.5D code map for DeepSeek Harness. It adds a map view beside the conversation; it does not open another chat. The map is built from the session's working directory and is intended to be maintained by the conversation itself.
 
 ## Use
 
-1. Open the **Map** action in the conversation header, or pick **Vibe Map** from the right sidebar guide.
+1. Open the **Map** action in the conversation header, or pick **Omphalos** from the right sidebar guide.
 2. The first opening attaches the map to the current session, scans the working directory, and asks the current session model to partition the project into modules. The result is cached per repository. If the model is unavailable or fails, the map falls back to a directory view and offers a retry.
-3. The model can use the `vibe_map` tool while the map is attached.
+3. The model can use the `omphalos` tool while the map is attached.
 4. Closing the tab does not detach the map. **Detach** stops model updates and keeps the saved state.
 
 ## Add to chat
 
-After selecting a module, file, function, folder, or cluster, the footer exposes **Add to chat**. It appends plain text such as `[Vibe Map module "Client UI" | selector: "group:client_ui"]` after the main conversation input's current caret/selection, keeps existing text, and focuses the input. The type and selector tell the agent what kind of object the user means; the reference is not sent automatically, so the user can type a question after it.
+After selecting a module, file, function, folder, or cluster, the footer exposes **Add to chat**. It appends plain text such as `[Omphalos module "Client UI" | selector: "group:client_ui"]` after the main conversation input's current caret/selection, keeps existing text, and focuses the input. The type and selector tell the agent what kind of object the user means; the reference is not sent automatically, so the user can type a question after it.
 
 ## Latest and archive
 
-- **Latest** is the layer the model keeps updating. The `vibe_map` tool only writes this layer.
+- **Latest** is the layer the model keeps updating. The `omphalos` tool only writes this layer.
 - **Archive** is a user-controlled, read-only snapshot. It does not exist until the first save. While viewing the archive, editing actions such as expand/collapse, hiding, recoloring, clustering, and description generation are disabled.
 - The toolbar switches between viewing Latest and Archive.
 - **Save Latest to archive** overwrites the archive with Latest; **Restore archive to Latest** overwrites Latest with the archive and displays Latest. Neither operation merges; both ask for confirmation before overwriting, and the UI shows when the archive was saved.
@@ -47,7 +47,7 @@ The first module partition also asks the model for at most four independent part
 - When the user asks a question about the project, the agent by default assigns `scores` to relevant modules and sets `mapping.color = "score"`, turning the map into a relevance gradient. `settings.relevanceColoring: false` disables this.
 - Before editing files, the agent marks expected targets with `marks` kind `planned`; after editing it switches them to `changed`. The default colors are amber and green, changeable through `settings.plannedColor` / `settings.changedColor`; `settings.changeHighlighting: false` disables the behavior. Collapsed modules inherit highlights and relevance from their files.
 - The limit of 16 leaf modules applies only to the first partition. Later the user can ask the agent for a different granularity or more submodules; the agent updates `grouping` without that limit.
-- `vibe_map` actions are `inspect`, `update` (Latest only), and `toggle-palette`. `grouping.groups` is a flat list; `parent` references a parent module id. Leaf modules contain path prefixes; parent modules contain no paths.
+- `omphalos` actions are `inspect`, `update` (Latest only), and `toggle-palette`. `grouping.groups` is a flat list; `parent` references a parent module id. Leaf modules contain path prefixes; parent modules contain no paths.
 - When the user names an exact color or height, the agent uses `style`; ordinary emphasis uses `emphasis`; notes use `notes`.
 - `settings` controls the automatic behaviors and colors. `clustering` controls the experimental cluster view.
 
@@ -56,13 +56,13 @@ The first module partition also asks the model for at most four independent part
 Per-session state is stored at:
 
 ```text
-$DSH_HOME/vibe-map/sessions/<sessionId>.json
+$DSH_HOME/omphalos/sessions/<sessionId>.json
 ```
 
 The first-partition cache is stored per repository at:
 
 ```text
-$DSH_HOME/vibe-map/repos/<hash>.json
+$DSH_HOME/omphalos/repos/<hash>.json
 ```
 
 Both are plain JSON and can be inspected or edited directly. The UI polls the host and reflects changes. The model tool, buttons, and manual edits operate on the same per-session state. State includes:

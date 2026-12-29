@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DST_HOME="${DSH_VIBEMAP_HOME:-$ROOT/.dsh}"
+DST_HOME="${DSH_OMPHALOS_HOME:-$ROOT/.dsh}"
 SRC_HOME="${DSH_SEED_SOURCE_HOME:-$HOME/.dsh}"
 SESSION_ID="${1:-}"
 

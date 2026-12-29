@@ -188,7 +188,7 @@ async function listWithGit(cwd) {
  * This is a lightweight proxy for "hot spots" and is only used for display.
  */
 async function readGitHotness(cwd) {
-  const marker = '__VIBEMAP_COMMIT__'
+  const marker = '__OMPHALOS_COMMIT__'
   try {
     const { stdout } = await execFileAsync('git', [
       'log',
