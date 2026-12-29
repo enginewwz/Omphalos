@@ -1,16 +1,16 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const API_PREFIX = '/vibe-map-experiment/api'
+const API_PREFIX = '/omphalos-experiment/api'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 export const MAP_MODE_ENTRIES = {
   main: {
-    id: 'vibe-map-main',
+    id: 'omphalos-main',
     module: resolve(ROOT, 'plugin/index.js'),
   },
   baseline: {
-    id: 'vibe-map-baseline',
+    id: 'omphalos-baseline',
     module: resolve(ROOT, 'plugin-baseline/index.js'),
   },
 }
@@ -42,7 +42,7 @@ function send(response, status, body) {
 
 function oneMatch(entries, label) {
   if (entries.length > 1) {
-    throw new Error(`more than one Vibe Map ${label} entry is configured`)
+    throw new Error(`more than one Omphalos ${label} entry is configured`)
   }
   return entries[0] ?? null
 }
@@ -87,7 +87,7 @@ function modeOf(entries) {
   return 'none'
 }
 
-/** Read the live enablement of the two Vibe Map plugin entries. */
+/** Read the live enablement of the two Omphalos plugin entries. */
 export function readMapMode(loader) {
   const entries = {
     main: findEntry(loader, MAP_MODE_ENTRIES.main),
@@ -103,7 +103,7 @@ export function readMapMode(loader) {
 async function setEntryEnabled(entry, enabled) {
   await entry.update({ disabled: !enabled })
   if (entry.disabled !== !enabled) {
-    throw new Error(`could not ${enabled ? 'enable' : 'disable'} the Vibe Map ${entry.options?.id ?? 'entry'} entry`)
+    throw new Error(`could not ${enabled ? 'enable' : 'disable'} the Omphalos ${entry.options?.id ?? 'entry'} entry`)
   }
 }
 
@@ -115,10 +115,10 @@ export async function switchMapMode(loader, mode, logger = console) {
     baseline: findEntry(loader, MAP_MODE_ENTRIES.baseline),
   }
   const missing = []
-  if (entries.main === null) missing.push('vibe-map-main')
-  if (entries.baseline === null) missing.push('vibe-map-baseline')
+  if (entries.main === null) missing.push('omphalos-main')
+  if (entries.baseline === null) missing.push('omphalos-baseline')
   if (missing.length > 0) {
-    throw new Error(`Vibe Map entries are not both configured in the loader: missing ${missing.join(', ')}`)
+    throw new Error(`Omphalos entries are not both configured in the loader: missing ${missing.join(', ')}`)
   }
 
   const target = entries[mode]
@@ -145,7 +145,7 @@ export async function switchMapMode(loader, mode, logger = console) {
   }
 
   const state = readMapMode(loader)
-  logger.info?.('vibe-map-experiment: switched to %s', mode)
+  logger.info?.('omphalos-experiment: switched to %s', mode)
   return state
 }
 
@@ -174,7 +174,7 @@ export function registerApi(webServer, loader, logger = console) {
         send(response, 404, { error: `unknown endpoint: ${method} ${path}` })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        logger.warn?.('vibe-map-experiment api: %s', message)
+        logger.warn?.('omphalos-experiment api: %s', message)
         send(response, 400, { error: message })
       }
     },

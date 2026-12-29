@@ -5,11 +5,11 @@ import { generateScopeDescription } from './host/describe.js'
 import { MapService } from './host/service.js'
 import { createToolRegistration } from './host/tool.js'
 
-export const name = 'vibe-map-baseline'
+export const name = 'omphalos-baseline'
 export const inject = ['tools', 'systemPrompt', 'sessionQuery', 'workingDirectory']
 
-const PROMPT = `## Vibe Map
-A Vibe Map is attached to this session (active layer: {{layer}}). It is a presentation-only view; do not use it to edit files. Use the \`vibe_map_baseline\` tool to keep it aligned with the user's work.
+const PROMPT = `## Omphalos
+Omphalos is attached to this session (active layer: {{layer}}). It is a presentation-only view; do not use it to edit files. Use the \`omphalos_baseline\` tool to keep it aligned with the user's work.
 
 - Proactively mark what matters in the \`auto\` layer (omit \`activate\`).
 - When the user explicitly asks how the map should look, update the \`manual\` layer and set \`activate: true\`. Obey an exact color or height when given; otherwise rely on the default \`emphasis\` templates.
@@ -18,7 +18,7 @@ A Vibe Map is attached to this session (active layer: {{layer}}). It is a presen
 - When the user asks for background on a block, or a short orientation note would help, add a concise \`notes\` entry. The note appears when the user clicks that block.
 - Prefer emphasis, style, scores, mapping, and sorting. Hide branches only when the user explicitly asks to remove unrelated content from the map.
 - Use \`filters.hideDocuments\` when the user wants to focus the map on code rather than documentation files.
-- Use \`vibe_map_baseline\` with \`action: "inspect"\` when you need the current mapping or node selectors. The initial height maps to function count; change it only when the user asks or a different measure is clearly better.`
+- Use \`omphalos_baseline\` with \`action: "inspect"\` when you need the current mapping or node selectors. The initial height maps to function count; change it only when the user asks or a different measure is clearly better.`
 
 function promptText(service, context) {
   const sessionId = context?.agent?.session?.id
@@ -37,14 +37,14 @@ export function apply(ctx) {
   })
 
   ctx.effect(() => ctx.systemPrompt.section({
-    name: 'vibe-map-baseline:guidance',
+    name: 'omphalos-baseline:guidance',
     order: 9100,
     interpolate: false,
     text: context => promptText(service, context),
-  }), 'vibe-map-baseline: prompt guidance')
+  }), 'omphalos-baseline: prompt guidance')
 
   const registration = createToolRegistration(service, ctx)
-  ctx.effect(() => ctx.tools.register(registration.tool, { when: registration.when }), 'vibe-map-baseline: tool')
+  ctx.effect(() => ctx.tools.register(registration.tool, { when: registration.when }), 'omphalos-baseline: tool')
 
   let describeScope = null
   ctx.inject(['llm', 'agents'], scope => {
@@ -63,7 +63,7 @@ export function apply(ctx) {
     describeScope = handler
     scope.effect(() => () => {
       if (describeScope === handler) describeScope = null
-    }, 'vibe-map-baseline: describe')
+    }, 'omphalos-baseline: describe')
   })
 
   ctx.inject(['webServer'], scope => {
@@ -72,7 +72,7 @@ export function apply(ctx) {
         if (describeScope === null) throw new Error('description generation is unavailable in this profile')
         return describeScope(args)
       },
-    }), 'vibe-map-baseline: api')
+    }), 'omphalos-baseline: api')
   })
 
   ctx.effect(() => ctx.on('session/event', (session, event) => {
@@ -80,10 +80,10 @@ export function apply(ctx) {
       service.markDirty(session.id)
     } else if (event.type === 'working-directory/change' && typeof event.data?.cwd === 'string') {
       service.noteWorkingDirectory(session.id, event.data.cwd).catch(error => {
-        ctx.logger.warn?.('vibe-map-baseline: working directory update failed: %s', error instanceof Error ? error.message : String(error))
+        ctx.logger.warn?.('omphalos-baseline: working directory update failed: %s', error instanceof Error ? error.message : String(error))
       })
     }
-  }), 'vibe-map-baseline: session events')
+  }), 'omphalos-baseline: session events')
 
-  ctx.logger.info?.('vibe-map-baseline: ready (%s)', join(home, 'vibe-map-baseline'))
+  ctx.logger.info?.('omphalos-baseline: ready (%s)', join(home, 'omphalos-baseline'))
 }

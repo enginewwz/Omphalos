@@ -139,8 +139,8 @@ applyPatch(state, 'latest', {
     active: null,
     parts: [
       { id: 'implementation', label: 'Implementation', paths: ['plugin/client.js', 'plugin/host', 'plugin/locale', 'plugin/index.js', 'plugin/icon.svg'] },
-      { id: 'testing', label: 'Testing', paths: ['scripts/smoke-vibemap.mjs'] },
-      { id: 'tooling', label: 'Tooling', paths: ['scripts/seed-session.sh', 'scripts/dsh-vibemap.sh', 'plugin/package.json', 'plugin/cordis.patch.yml', '.gitignore'] },
+      { id: 'testing', label: 'Testing', paths: ['scripts/smoke-omphalos.mjs'] },
+      { id: 'tooling', label: 'Tooling', paths: ['scripts/seed-session.sh', 'scripts/dsh-omphalos.sh', 'plugin/package.json', 'plugin/cordis.patch.yml', '.gitignore'] },
     ],
   },
 })
@@ -278,7 +278,7 @@ const streamedOrganization = await generateOrganization({
   },
   logger: { info() {} },
 })
-assert.equal(organizationRequest.purpose, 'vibe-map-organization')
+assert.equal(organizationRequest.purpose, 'omphalos-organization')
 assert.equal(organizationRequest.maxTokens, 16000)
 assert.equal(organizationRequest.messages[0].content[0].text.includes('Directories'), true)
 assert.equal(streamedOrganization.modules.length, 2)
@@ -307,8 +307,8 @@ await assert.rejects(
       if (options.disabled !== undefined) this.disabled = options.disabled
     },
   })
-  const mainEntry = makeEntry('vibe-map-main', MAP_MODE_ENTRIES.main.module, false)
-  const baselineEntry = makeEntry('vibe-map-baseline', MAP_MODE_ENTRIES.baseline.module, true)
+  const mainEntry = makeEntry('omphalos-main', MAP_MODE_ENTRIES.main.module, false)
+  const baselineEntry = makeEntry('omphalos-baseline', MAP_MODE_ENTRIES.baseline.module, true)
   const entries = [mainEntry, baselineEntry]
   const loader = { entries: () => entries[Symbol.iterator]() }
   assert.equal(readMapMode(loader).mode, 'main')
@@ -321,12 +321,12 @@ await assert.rejects(
   assert.equal(baselineEntry.disabled, true)
   await assert.rejects(
     () => switchMapMode({ entries: () => [mainEntry][Symbol.iterator]() }, 'baseline', { info() {} }),
-    /missing vibe-map-baseline/,
+    /missing omphalos-baseline/,
   )
   console.log('experiment mode switching ok')
 }
 
-const home = await mkdtemp(join(tmpdir(), 'vibemap-smoke-'))
+const home = await mkdtemp(join(tmpdir(), 'omphalos-smoke-'))
 try {
   const sessionQuery = {
     async readSession() {
@@ -363,7 +363,7 @@ try {
   assert.equal(current.layer.grouping.mode, 'groups')
   assert.ok(current.layer.collapsed.length > 0)
   assert.equal(current.organization.source, 'model')
-  await access(join(home, 'vibe-map', 'repos'))
+  await access(join(home, 'omphalos', 'repos'))
   console.log('service organization and cache write ok')
 
   let secondCalls = 0
@@ -379,7 +379,7 @@ try {
   assert.equal(second.layer.grouping.mode, 'groups')
   console.log('service repository cache reuse ok')
 
-  const isolatedHome = await mkdtemp(join(tmpdir(), 'vibemap-smoke-isolated-'))
+  const isolatedHome = await mkdtemp(join(tmpdir(), 'omphalos-smoke-isolated-'))
   try {
     let isolatedCalls = 0
     const isolated = new MapService({
@@ -404,7 +404,7 @@ try {
       assert.equal(currentView.organization.status, 'done')
     }
     assert.equal(isolatedCalls, 2, 'isolated sessions should organize independently')
-    await assert.rejects(access(join(isolatedHome, 'vibe-map', 'repos')))
+    await assert.rejects(access(join(isolatedHome, 'omphalos', 'repos')))
   } finally {
     await rm(isolatedHome, { recursive: true, force: true })
   }
@@ -446,7 +446,7 @@ try {
   await rm(home, { recursive: true, force: true })
 }
 
-const failureHome = await mkdtemp(join(tmpdir(), 'vibemap-smoke-failure-'))
+const failureHome = await mkdtemp(join(tmpdir(), 'omphalos-smoke-failure-'))
 try {
   const sessionQuery = {
     async readSession() {

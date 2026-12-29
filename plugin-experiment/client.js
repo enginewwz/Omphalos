@@ -1,60 +1,60 @@
-// Browser half of the Vibe Map experiment switcher.
+// Browser half of the Omphalos experiment switcher.
 window.__ModuleLoader__.load({
-  id: 'dsh-vibe-map-experiment',
+  id: 'dsh-omphalos-experiment',
   factory(require) {
     const React = require('react')
     const { useEffect, useState } = React
     const h = React.createElement
-    const NAMESPACE = 'vibeMapExperiment'
-    const API = '/vibe-map-experiment/api'
-    const TAB_KIND = 'vibe-map'
-    const SWITCH_ID = 'dsh-vibe-map-experiment'
-    const HERO_ID = 'dsh-vibe-map-experiment-hero'
+    const NAMESPACE = 'omphalosExperiment'
+    const API = '/omphalos-experiment/api'
+    const TAB_KIND = 'omphalos'
+    const SWITCH_ID = 'dsh-omphalos-experiment'
+    const HERO_ID = 'dsh-omphalos-experiment-hero'
 
     const DICT = {
       en: {
-        'mode.label': 'Vibe Map implementation',
-        'mode.short': 'Vibe Map',
+        'mode.label': 'Omphalos implementation',
+        'mode.short': 'Omphalos',
         'mode.baseline': 'Baseline',
         'mode.main': 'Main',
-        'mode.baseline.tooltip': 'Use the baseline Vibe Map implementation',
-        'mode.main.tooltip': 'Use the main Vibe Map implementation',
-        'mode.both': 'Both Vibe Map implementations are active',
-        'mode.none': 'No Vibe Map implementation is active',
-        'mode.unavailable': 'Vibe Map entries are not configured',
+        'mode.baseline.tooltip': 'Use the baseline Omphalos implementation',
+        'mode.main.tooltip': 'Use the main Omphalos implementation',
+        'mode.both': 'Both Omphalos implementations are active',
+        'mode.none': 'No Omphalos implementation is active',
+        'mode.unavailable': 'Omphalos entries are not configured',
       },
       zh: {
-        'mode.label': 'Vibe Map 实现',
-        'mode.short': 'Vibe Map',
+        'mode.label': 'Omphalos 实现',
+        'mode.short': 'Omphalos',
         'mode.baseline': 'Baseline',
         'mode.main': 'Main',
-        'mode.baseline.tooltip': '使用基线版 Vibe Map 实现',
-        'mode.main.tooltip': '使用 Main 版 Vibe Map 实现',
-        'mode.both': '两个 Vibe Map 实现同时处于启用状态',
-        'mode.none': '没有启用的 Vibe Map 实现',
-        'mode.unavailable': '未配置 Vibe Map 实现条目',
+        'mode.baseline.tooltip': '使用基线版 Omphalos 实现',
+        'mode.main.tooltip': '使用 Main 版 Omphalos 实现',
+        'mode.both': '两个 Omphalos 实现同时处于启用状态',
+        'mode.none': '没有启用的 Omphalos 实现',
+        'mode.unavailable': '未配置 Omphalos 实现条目',
       },
     }
 
     const CSS = `
-.vibemap-experiment-switch {
+.omphalos-experiment-switch {
   align-items: center;
   display: inline-flex;
   gap: 4px;
   height: 28px;
 }
-.vibemap-experiment-buttons {
+.omphalos-experiment-buttons {
   border: 1px solid var(--dsw-alias-border-l3);
   border-radius: var(--dsw-radius-sm);
   display: inline-flex;
   height: 26px;
   overflow: hidden;
 }
-.vibemap-experiment-label {
+.omphalos-experiment-label {
   color: var(--dsw-alias-label-secondary);
   font-size: 11px;
 }
-.vibemap-experiment-button {
+.omphalos-experiment-button {
   background: transparent;
   border: 0;
   color: var(--dsw-alias-label-secondary);
@@ -65,16 +65,16 @@ window.__ModuleLoader__.load({
   padding: 0 7px;
   white-space: nowrap;
 }
-.vibemap-experiment-button + .vibemap-experiment-button { border-left: 1px solid var(--dsw-alias-border-l3); }
-.vibemap-experiment-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.vibemap-experiment-button[aria-pressed="true"] {
+.omphalos-experiment-button + .omphalos-experiment-button { border-left: 1px solid var(--dsw-alias-border-l3); }
+.omphalos-experiment-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.omphalos-experiment-button[aria-pressed="true"] {
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
   font-weight: 600;
 }
-.vibemap-experiment-button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
-.vibemap-experiment-button:disabled { cursor: default; opacity: 0.5; }
-.vibemap-experiment-warning {
+.omphalos-experiment-button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
+.omphalos-experiment-button:disabled { cursor: default; opacity: 0.5; }
+.omphalos-experiment-warning {
   color: var(--dsw-alias-label-error, #dc2626);
   font-size: 11px;
   max-width: 180px;
@@ -160,15 +160,15 @@ window.__ModuleLoader__.load({
       const mainAvailable = state?.main?.available === true
 
       return h('div', {
-        className: 'vibemap-experiment-switch',
+        className: 'omphalos-experiment-switch',
         role: 'group',
         'aria-label': t('mode.label'),
       },
-        showLabel ? h('span', { className: 'vibemap-experiment-label' }, t('mode.short')) : null,
-        h('div', { className: 'vibemap-experiment-buttons' },
+        showLabel ? h('span', { className: 'omphalos-experiment-label' }, t('mode.short')) : null,
+        h('div', { className: 'omphalos-experiment-buttons' },
           h('button', {
             type: 'button',
-            className: 'vibemap-experiment-button',
+            className: 'omphalos-experiment-button',
             'aria-pressed': baselineEnabled,
             disabled: busy || !baselineAvailable,
             title: t('mode.baseline.tooltip'),
@@ -176,7 +176,7 @@ window.__ModuleLoader__.load({
           }, t('mode.baseline')),
           h('button', {
             type: 'button',
-            className: 'vibemap-experiment-button',
+            className: 'omphalos-experiment-button',
             'aria-pressed': mainEnabled,
             disabled: busy || !mainAvailable,
             title: t('mode.main.tooltip'),
@@ -185,7 +185,7 @@ window.__ModuleLoader__.load({
         ),
         warning
           ? h('span', {
-            className: 'vibemap-experiment-warning',
+            className: 'omphalos-experiment-warning',
             role: 'status',
             title: warning,
           }, warning)
@@ -196,19 +196,19 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       const t = ctx.locale.bind(NAMESPACE)
 
-      ctx.effect(() => ctx.locale.register(NAMESPACE, DICT), 'vibe-map-experiment: locale')
+      ctx.effect(() => ctx.locale.register(NAMESPACE, DICT), 'omphalos-experiment: locale')
 
       ctx.effect(() => {
-        const id = 'dsh-vibe-map-experiment-style'
+        const id = 'dsh-omphalos-experiment-style'
         const previous = document.getElementById(id)
         if (previous) previous.remove()
         const style = document.createElement('style')
         style.id = id
-        style.dataset.plugin = 'dsh-vibe-map-experiment'
+        style.dataset.plugin = 'dsh-omphalos-experiment'
         style.textContent = CSS
         document.head.appendChild(style)
         return () => style.remove()
-      }, 'vibe-map-experiment: styles')
+      }, 'omphalos-experiment: styles')
 
       ctx.effect(() => ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
         name: 'conversation.session.header.actions',
@@ -216,7 +216,7 @@ window.__ModuleLoader__.load({
         order: 16,
         locale: NAMESPACE,
         inject: () => ({ openMap: () => openMapTab(ctx) }),
-      }, ModeSwitch)), 'vibe-map-experiment: header action')
+      }, ModeSwitch)), 'omphalos-experiment: header action')
 
       ctx.effect(() => ctx.slots.inject('conversation.hero.options', () => ctx.slots.register({
         name: 'conversation.hero.options',
@@ -224,7 +224,7 @@ window.__ModuleLoader__.load({
         order: 50,
         locale: NAMESPACE,
         inject: () => ({ openMap: () => openMapTab(ctx), showLabel: true }),
-      }, ModeSwitch)), 'vibe-map-experiment: hero options')
+      }, ModeSwitch)), 'omphalos-experiment: hero options')
     }
 
     return {

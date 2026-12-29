@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Launch the isolated dsh dev instance for vibe-map.
+# Launch the isolated dsh dev instance for omphalos.
 # Foreground only: no daemon, tmux, shell rc changes, or writes to ~/.dsh.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DSH_DIR="${DSH_VIBEMAP_HOME:-$ROOT/.dsh}"
-PORT="${DSH_VIBEMAP_PORT:-3081}"
+DSH_DIR="${DSH_OMPHALOS_HOME:-$ROOT/.dsh}"
+PORT="${DSH_OMPHALOS_PORT:-3081}"
 
 command -v dsh >/dev/null 2>&1 || { echo "dsh not found in PATH" >&2; exit 1; }
 
@@ -20,7 +20,7 @@ if [ ! -f "$DSH_HOME/profiles/web/package.json" ]; then
 fi
 
 # Development plugin overlay. It is optional until the plugin exists.
-PATCH="${DSH_VIBEMAP_PATCH:-$DSH_HOME/vibe-map/dev.patch.yml}"
+PATCH="${DSH_OMPHALOS_PATCH:-$DSH_HOME/omphalos/dev.patch.yml}"
 case "$PATCH" in
   /*) ;;
   *) PATCH="$ROOT/$PATCH" ;;

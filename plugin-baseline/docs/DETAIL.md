@@ -1,12 +1,12 @@
-# Vibe Map
+# Omphalos
 
-Vibe Map is a session-scoped 2.5D code map for DeepSeek Harness. It adds a map view beside the conversation; it does not open another chat. The map is built from the session's working directory and is intended to be maintained by the conversation itself.
+Omphalos is a session-scoped 2.5D code map for DeepSeek Harness. It adds a map view beside the conversation; it does not open another chat. The map is built from the session's working directory and is intended to be maintained by the conversation itself.
 
 ## Use
 
-1. Open the **Map** action in the conversation header, or pick **Vibe Map** from the right sidebar guide.
+1. Open the **Map** action in the conversation header, or pick **Omphalos** from the right sidebar guide.
 2. The first opening attaches the map to the current session and scans the working directory.
-3. The model can use the `vibe_map` tool while the map is attached. Opening a map also makes the tool available in the next model step.
+3. The model can use the `omphalos` tool while the map is attached. Opening a map also makes the tool available in the next model step.
 4. Closing the tab does not detach the map. **Detach** stops model updates and keeps the saved state.
 
 ## Layers
@@ -34,7 +34,7 @@ The model can change these mappings, group files into named modules, assign rele
 State is stored per session at:
 
 ```text
-$DSH_HOME/vibe-map/sessions/<sessionId>.json
+$DSH_HOME/omphalos/sessions/<sessionId>.json
 ```
 
 It is plain JSON and can be inspected or edited directly. The UI polls the host and reflects changes. The model tool, the buttons, and manual JSON edits all operate on the same per-session state. Defaults apply when a layer is created; an existing persisted layer keeps its saved mapping.

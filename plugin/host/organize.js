@@ -435,7 +435,7 @@ export async function generateOrganization({
     }],
     maxTokens: 16000,
     temperature: 0.2,
-    purpose: 'vibe-map-organization',
+    purpose: 'omphalos-organization',
   })) {
     if (chunk?.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
     if (chunk?.type === 'finish') {
@@ -447,7 +447,7 @@ export async function generateOrganization({
   }
   if (text.trim() === '') {
     logger.warn?.(
-      'vibe-map: organization model returned no text for %s (finish: %s)',
+      'omphalos: organization model returned no text for %s (finish: %s)',
       sessionId,
       finishReason ?? 'unknown',
     )
@@ -459,7 +459,7 @@ export async function generateOrganization({
   const raw = parseJsonObject(text)
   const data = sanitizeOrganizationData(raw, base)
   logger.info?.(
-    'vibe-map: generated organization for %s (%d modules, %d clusters)',
+    'omphalos: generated organization for %s (%d modules, %d clusters)',
     sessionId,
     data.modules.length,
     data.clusters.length,

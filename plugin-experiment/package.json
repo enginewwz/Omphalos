@@ -1,9 +1,9 @@
 {
-  "name": "dsh-vibe-map-experiment",
+  "name": "dsh-omphalos-experiment",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Baseline/Main Vibe Map switcher for side-by-side UI experiments.",
+  "description": "Baseline/Main Omphalos switcher for side-by-side UI experiments.",
   "main": "index.js",
   "exports": {
     ".": "./index.js",

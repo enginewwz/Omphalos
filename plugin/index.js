@@ -6,13 +6,13 @@ import { generateOrganization } from './host/organize.js'
 import { MapService } from './host/service.js'
 import { createToolRegistration } from './host/tool.js'
 
-export const name = 'vibe-map'
+export const name = 'omphalos'
 export const inject = ['tools', 'systemPrompt', 'sessionQuery', 'workingDirectory']
 
-const PROMPT = `## Vibe Map
-A Vibe Map is attached to this session (displayed view: {{view}}). It is a presentation-only view; do not use it to edit files. Use the \`vibe_map\` tool to keep it aligned with the user's work.
+const PROMPT = `## Omphalos
+Omphalos is attached to this session (displayed view: {{view}}). It is a presentation-only view; do not use it to edit files. Use the \`omphalos\` tool to keep it aligned with the user's work.
 - You write the \`latest\` layer only; \`archive\` is a user-controlled snapshot. Pass \`activate: true\` when an update should also switch the display to Latest.
-- User messages may contain bracketed Vibe Map references such as \`[Vibe Map module "Client UI" | selector: "group:client_ui"]\`. The type (module, file, function, folder, or cluster) and the selector identify the map object the user is asking about; use that selector when inspecting or updating the map.
+- User messages may contain bracketed Omphalos references such as \`[Omphalos module "Client UI" | selector: "group:client_ui"]\`. The type (module, file, function, folder, or cluster) and the selector identify the map object the user is asking about; use that selector when inspecting or updating the map.
 - Default view: leaf modules of the project (the first automatic partition has at most 16 leaf modules, grouped under parent modules when related). Leaf modules start collapsed, so their files are hidden until a module is expanded. Use \`grouping\` with a flat group list and \`parent\` ids to change granularity or to detail a submodule; after the first partition there is no 16-leaf limit. Leaf modules contain repo-relative path prefixes; parent modules contain child modules and no paths.
 - Default mappings: area = \`moduleSize\` (sqrt(lines × files); displayed leaf-module areas stay within 4×), height = \`importance\` (your 0..1 architectural judgment), color = \`module\` or, on a git repository, \`hotness\` (recent commit churn). \`importance\` drives height; \`scores\` are relevance to the current question. Use \`mapping\` or \`sort\` when the user asks for another measure.
 - When the user asks a question about the project, proactively assign relevance scores 0..1 to the relevant modules and set \`mapping.color: "score"\`, so the map becomes a relevance gradient. This proactive behavior is currently {{relevance}}. Keep area and height stable unless asked. Use \`mapping.height: "hotness"\` for commit churn and \`mapping.color: "module"\` for the default module palette.
@@ -46,18 +46,18 @@ export function apply(ctx, config = {}) {
     isolateSessions: config?.isolateSessions === true,
   })
   if (service.isolateSessions) {
-    ctx.logger.info?.('vibe-map: per-session organization isolation enabled')
+    ctx.logger.info?.('omphalos: per-session organization isolation enabled')
   }
 
   ctx.effect(() => ctx.systemPrompt.section({
-    name: 'vibe-map:guidance',
+    name: 'omphalos:guidance',
     order: 9100,
     interpolate: false,
     text: context => promptText(service, context),
-  }), 'vibe-map: prompt guidance')
+  }), 'omphalos: prompt guidance')
 
   const registration = createToolRegistration(service, ctx)
-  ctx.effect(() => ctx.tools.register(registration.tool, { when: registration.when }), 'vibe-map: tool')
+  ctx.effect(() => ctx.tools.register(registration.tool, { when: registration.when }), 'omphalos: tool')
 
   let describeScope = null
   ctx.inject(['llm', 'agents'], scope => {
@@ -88,7 +88,7 @@ export function apply(ctx, config = {}) {
     scope.effect(() => () => {
       if (describeScope === describe) describeScope = null
       if (service.organizer === organize) service.setOrganizer(null)
-    }, 'vibe-map: model helpers')
+    }, 'omphalos: model helpers')
   })
 
   ctx.inject(['webServer'], scope => {
@@ -97,7 +97,7 @@ export function apply(ctx, config = {}) {
         if (describeScope === null) throw new Error('description generation is unavailable in this profile')
         return describeScope(args)
       },
-    }), 'vibe-map: api')
+    }), 'omphalos: api')
   })
 
   ctx.effect(() => ctx.on('session/event', (session, event) => {
@@ -105,10 +105,10 @@ export function apply(ctx, config = {}) {
       service.markDirty(session.id)
     } else if (event.type === 'working-directory/change' && typeof event.data?.cwd === 'string') {
       service.noteWorkingDirectory(session.id, event.data.cwd).catch(error => {
-        ctx.logger.warn?.('vibe-map: working directory update failed: %s', error instanceof Error ? error.message : String(error))
+        ctx.logger.warn?.('omphalos: working directory update failed: %s', error instanceof Error ? error.message : String(error))
       })
     }
-  }), 'vibe-map: session events')
+  }), 'omphalos: session events')
 
-  ctx.logger.info?.('vibe-map: ready (%s)', join(home, 'vibe-map'))
+  ctx.logger.info?.('omphalos: ready (%s)', join(home, 'omphalos'))
 }

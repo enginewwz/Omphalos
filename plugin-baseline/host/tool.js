@@ -171,7 +171,7 @@ export function toolParameters() {
 
 export function toolDescription() {
   return [
-    'Inspect or update the Vibe Map attached to this Session.',
+    'Inspect or update the Omphalos map attached to this Session.',
     'It changes only the map presentation state; it never edits source files.',
     'Use action=update with patch for semantic changes; use layer=auto for unprompted relevance/change annotations, and layer=manual with activate=true when the user explicitly asks how the map should look.',
     'Selectors are repository-relative paths. A directory/group selector applies emphasis, style, and score to its descendant leaf cells; functions use path#name@line selectors. Notes are exact to a selector.',
@@ -229,7 +229,7 @@ export function formatInspect(info) {
   const payload = view
   const layer = payload.layer
   const lines = []
-  lines.push(`Vibe Map · active layer ${state.activeLayer}`)
+  lines.push(`Omphalos · active layer ${state.activeLayer}`)
   lines.push(`working directory: ${payload.cwd}`)
   lines.push(`layer: ${layerFacts(layer)}`)
   lines.push(`visible: ${payload.stats.visibleFiles} files, ${fmtNumber(payload.stats.visibleLoc)} LoC, ${payload.stats.visibleFunctions} functions`)
@@ -267,15 +267,15 @@ export function formatUpdate(payload, target, active) {
     ? `mapping area=${layer.mapping.area}, height=${layer.mapping.height}, color=${layer.mapping.color}; sort=${layer.sort} ${layer.sortDir}; granularity=${layer.granularity}; grouping=${layer.grouping.mode}; hidden=${layer.hidden}; notes=${layer.notes}; hideDocuments=${layer.filters?.hideDocuments === true}`
     : ''
   return [
-    `Vibe Map updated · ${target} layer${active ? ' (now active)' : ` (active layer remains ${payload.activeLayer})`}`,
+    `Omphalos updated · ${target} layer${active ? ' (now active)' : ` (active layer remains ${payload.activeLayer})`}`,
     facts,
     `visible: ${payload.stats.visibleFiles} files, ${fmtNumber(payload.stats.visibleLoc)} LoC, ${payload.stats.visibleFunctions} functions`,
   ].join('\n')
 }
 
-export function createVibeMapTool(service, ctx) {
+export function createOmphalosTool(service, ctx) {
   return {
-    name: 'vibe_map_baseline',
+    name: 'omphalos_baseline',
     description: toolDescription(),
     parameters: toolParameters(),
     output: {
@@ -291,7 +291,7 @@ export function createVibeMapTool(service, ctx) {
       render: (_args, value) => [{ type: 'text', text: value.summary }],
     },
     presentCall: args => {
-      const action = isRecord(args) && args.action === 'inspect' ? 'Inspect Vibe Map' : 'Update Vibe Map'
+      const action = isRecord(args) && args.action === 'inspect' ? 'Inspect Omphalos' : 'Update Omphalos'
       const actionKind = isRecord(args) && args.action === 'inspect' ? 'read' : 'edit'
       return {
         card: 'generic',
@@ -301,8 +301,8 @@ export function createVibeMapTool(service, ctx) {
       }
     },
     async execute(args, exec) {
-      if (!isRecord(args)) throw new Error('vibe_map_baseline expects an object')
-      if (exec.agent === undefined) throw new Error('vibe_map_baseline requires an Agent Session')
+      if (!isRecord(args)) throw new Error('omphalos_baseline expects an object')
+      if (exec.agent === undefined) throw new Error('omphalos_baseline requires an Agent Session')
       const sessionId = exec.agent.session.id
       if (ctx?.workingDirectory !== undefined) {
         const cwd = await ctx.workingDirectory.ensure(exec.agent, exec.signal)
@@ -337,5 +337,5 @@ export function createToolRegistration(service, ctx) {
     if (typeof sessionId !== 'string') return false
     return service.isAttached(sessionId)
   }
-  return { tool: createVibeMapTool(service, ctx), when }
+  return { tool: createOmphalosTool(service, ctx), when }
 }

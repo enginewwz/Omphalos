@@ -92,7 +92,7 @@ export class MapService {
   }
 
   stateDir() {
-    return join(this.home, 'vibe-map-baseline', 'sessions')
+    return join(this.home, 'omphalos-baseline', 'sessions')
   }
 
   stateFile(sessionId) {
@@ -232,7 +232,7 @@ export class MapService {
       state.revision += 1
       state.updatedAt = Date.now()
       await this.saveState(state)
-      if (fresh) this.logger.info?.('vibe-map-baseline: attached %s (%s)', sessionId, currentCwd)
+      if (fresh) this.logger.info?.('omphalos-baseline: attached %s (%s)', sessionId, currentCwd)
       return this.buildPayload(state, base, state.activeLayer)
     })
   }

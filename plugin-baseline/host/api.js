@@ -1,4 +1,4 @@
-const API_PREFIX = '/vibe-map-baseline/api'
+const API_PREFIX = '/omphalos-baseline/api'
 const MAX_BODY = 512 * 1024
 
 async function readJson(request) {
@@ -85,7 +85,7 @@ export function registerApi(webServer, service, logger = console, options = {}) 
         send(response, 404, { error: `unknown endpoint: ${method} ${path}` })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        logger.warn?.('vibe-map api: %s', message)
+        logger.warn?.('omphalos api: %s', message)
         send(response, 400, { error: message })
       }
     },
