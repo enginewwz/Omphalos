@@ -1,4 +1,4 @@
-# Vibe Map
+# Penuma
 
 面向 vibe coding 的会话级 2.5D code map。它是 DeepSeek Harness 的插件：地图挂在对话旁边的右侧栏，不新开对话窗口；模型和人都通过同一份会话状态维护“当前该看什么”。
 
